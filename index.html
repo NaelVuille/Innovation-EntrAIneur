@@ -260,12 +260,25 @@
 
           <div class="challenge-wrap">
             <div class="section-bar">
-              <h3>Défi entre collègues</h3>
-              <button type="button" class="btn btn-primary" id="btnShareChallenge" style="padding: 0.5rem 1rem;">
-                <span>Inviter un collègue</span>
+              <div>
+                <h3>Amis et classement</h3>
+                <p class="muted" style="font-size: 0.85rem; margin-top: 0.2rem;">
+                  Seules les personnes que vous connaissez et ajoutez apparaissent ici.
+                </p>
+              </div>
+              <button type="button" class="btn" id="btnShareChallenge" style="padding: 0.5rem 1rem;">
+                <span>Partager mon invitation</span>
               </button>
             </div>
-            <div id="leaderboardList"></div>
+
+            <form id="friendAddForm" class="friend-add-form">
+              <input type="email" id="friendEmailInput" class="field-control" required placeholder="E-mail de votre ami(e)…" />
+              <button type="submit" class="btn btn-primary">Ajouter un ami</button>
+            </form>
+            <p class="muted" id="friendActionMsg" style="font-size: 0.86rem; margin-top: 0.5rem;" hidden></p>
+
+            <div id="friendRequestsBox" class="friend-requests-box" hidden></div>
+            <div id="leaderboardList" style="margin-top: 1rem;"></div>
           </div>
         </div>
       </main>

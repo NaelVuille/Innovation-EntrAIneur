@@ -1,19 +1,15 @@
-import { findUserByEmail, supabaseFetch, toPublicUser } from './_store.js';
+import { findUserByEmail, toPublicUser, updateUserProfileRow } from './_store.js';
 
 export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const emailParam = (req.query?.email || '').trim().toLowerCase();
-      if (emailParam) {
-        const row = await findUserByEmail(emailParam);
-        if (!row) return res.status(404).json({ error: 'Utilisateur introuvable' });
-        return res.status(200).json({ ok: true, user: toPublicUser(row) });
+      if (!emailParam) {
+        return res.status(400).json({ error: 'E-mail requis' });
       }
-
-      const { ok, data, status } = await supabaseFetch('cadence_users?select=name,email,profile');
-      if (!ok) return res.status(status).json({ error: data });
-      const users = Array.isArray(data) ? data.map(toPublicUser) : [];
-      return res.status(200).json({ ok: true, users });
+      const row = await findUserByEmail(emailParam);
+      if (!row) return res.status(404).json({ error: 'Utilisateur introuvable' });
+      return res.status(200).json({ ok: true, user: toPublicUser(row) });
     }
 
     if (req.method === 'PUT') {
@@ -24,23 +20,19 @@ export default async function handler(req, res) {
       const existing = await findUserByEmail(email);
       if (!existing) return res.status(404).json({ error: 'Utilisateur introuvable' });
 
+      const currentProfile = toPublicUser(existing);
       const nextName = payload.name ? String(payload.name) : existing.name;
       const mergedProfile = {
-        ...toPublicUser(existing),
+        ...currentProfile,
         ...payload,
         name: nextName,
-        email
+        email,
+        friends: currentProfile.friends,
+        friendRequestsSent: currentProfile.friendRequestsSent,
+        friendRequestsReceived: currentProfile.friendRequestsReceived
       };
 
-      const { ok, data, status } = await supabaseFetch(
-        `cadence_users?email=eq.${encodeURIComponent(email)}`,
-        {
-          method: 'PATCH',
-          headers: { Prefer: 'return=representation' },
-          body: JSON.stringify({ name: nextName, profile: mergedProfile })
-        }
-      );
-
+      const { ok, data, status } = await updateUserProfileRow(email, mergedProfile);
       if (!ok) return res.status(status).json({ error: data });
       const updated = Array.isArray(data) && data[0] ? toPublicUser(data[0]) : mergedProfile;
       return res.status(200).json({ ok: true, user: updated });

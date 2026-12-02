@@ -310,17 +310,95 @@ window.CadenceCore = (() => {
     }
   }
 
-  async function fetchAllUsers() {
+  function buildLocalFriendsView(me, accounts) {
+    const friendEmails = [...new Set(Array.isArray(me.friends) ? me.friends : [])];
+    const inEmails = [...new Set(Array.isArray(me.friendRequestsReceived) ? me.friendRequestsReceived : [])];
+    const outEmails = [...new Set(Array.isArray(me.friendRequestsSent) ? me.friendRequestsSent : [])];
+
+    const friends = [
+      { name: me.name, email: me.email, points: me.points || 0, breaks: me.breaks || 0, isUser: true },
+      ...friendEmails
+        .map((em) => accounts[em])
+        .filter(Boolean)
+        .map((u) => ({ name: u.name, email: u.email, points: u.points || 0, breaks: u.breaks || 0, isUser: false }))
+    ].sort((a, b) => b.points - a.points);
+
+    const incoming = inEmails.map((em) => ({ email: em, name: accounts[em]?.name || em }));
+    const outgoing = outEmails.map((em) => ({ email: em, name: accounts[em]?.name || em }));
+    return { ok: true, friends, incoming, outgoing };
+  }
+
+  async function fetchFriends(email) {
+    if (!email) return { ok: false, friends: [], incoming: [], outgoing: [] };
     try {
-      const res = await fetch('./api/users', { cache: 'no-store' });
+      const res = await fetch(`./api/friends?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
       if (res.ok) {
-        const data = await res.json();
-        return Array.isArray(data.users) ? data.users : [];
+        return await res.json();
       }
     } catch {
-      return Object.values(loadFallbackAccounts());
+      const accounts = loadFallbackAccounts();
+      const me = accounts[email];
+      if (me) return buildLocalFriendsView(me, accounts);
     }
-    return [];
+    return { ok: false, friends: [], incoming: [], outgoing: [] };
+  }
+
+  async function sendFriendAction(action, email, targetEmail) {
+    const cleanTarget = String(targetEmail || '').trim().toLowerCase();
+    try {
+      const res = await fetch('./api/friends', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, email, targetEmail: cleanTarget })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { ok: false, error: data.error || 'Action impossible.' };
+      }
+      return data;
+    } catch {
+      const accounts = loadFallbackAccounts();
+      const me = accounts[email];
+      const other = accounts[cleanTarget];
+      if (!me) return { ok: false, error: 'Compte introuvable.' };
+      if (email === cleanTarget) return { ok: false, error: 'Vous ne pouvez pas vous ajouter vous-même.' };
+      if (!other) return { ok: false, error: 'Aucun compte trouvé avec cette adresse e-mail.' };
+
+      me.friends = me.friends || [];
+      me.friendRequestsSent = me.friendRequestsSent || [];
+      me.friendRequestsReceived = me.friendRequestsReceived || [];
+      other.friends = other.friends || [];
+      other.friendRequestsSent = other.friendRequestsSent || [];
+      other.friendRequestsReceived = other.friendRequestsReceived || [];
+
+      let message = '';
+      if (action === 'request') {
+        if (me.friends.includes(cleanTarget)) return { ok: false, error: 'Déjà dans vos amis.' };
+        if (me.friendRequestsSent.includes(cleanTarget)) return { ok: false, error: 'Demande déjà envoyée.' };
+        me.friendRequestsSent.push(cleanTarget);
+        other.friendRequestsReceived.push(email);
+        message = `Demande envoyée à ${other.name}.`;
+      } else if (action === 'accept') {
+        me.friendRequestsReceived = me.friendRequestsReceived.filter((e) => e !== cleanTarget);
+        other.friendRequestsSent = other.friendRequestsSent.filter((e) => e !== email);
+        if (!me.friends.includes(cleanTarget)) me.friends.push(cleanTarget);
+        if (!other.friends.includes(email)) other.friends.push(email);
+        message = `${other.name} ajouté(e) à vos amis.`;
+      } else if (action === 'decline') {
+        me.friendRequestsReceived = me.friendRequestsReceived.filter((e) => e !== cleanTarget);
+        other.friendRequestsSent = other.friendRequestsSent.filter((e) => e !== email);
+        message = 'Demande refusée.';
+      } else if (action === 'remove') {
+        me.friends = me.friends.filter((e) => e !== cleanTarget);
+        other.friends = other.friends.filter((e) => e !== email);
+        message = 'Ami retiré.';
+      }
+
+      accounts[email] = me;
+      accounts[cleanTarget] = other;
+      saveFallbackAccounts(accounts);
+      return { ...buildLocalFriendsView(me, accounts), message };
+    }
   }
 
   function hasAssignedEstimation(user) {
@@ -474,7 +552,8 @@ window.CadenceCore = (() => {
     loginUser,
     getSessionUser,
     persistUser,
-    fetchAllUsers,
+    fetchFriends,
+    sendFriendAction,
     clearSession,
     hasAssignedEstimation,
     computePhysicalLevel,

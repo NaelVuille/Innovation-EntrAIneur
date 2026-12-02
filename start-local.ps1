@@ -131,22 +131,92 @@ function To-PublicUser($u) {
   $catPts = if ($u.categoryPoints) { $u.categoryPoints } else { @{ dos = 0; yeux = 0; jambes = 0; global = 0 } }
   $catMin = if ($u.categoryMinutes) { $u.categoryMinutes } else { @{ dos = 0; yeux = 0; jambes = 0; global = 0 } }
   $catThr = if ($u.categoryThresholds) { $u.categoryThresholds } else { @{ dos = 60; yeux = 60; jambes = 60; global = 60 } }
+  $friendsList = if ($u.friends) { @($u.friends) } else { @() }
+  $sentList = if ($u.friendRequestsSent) { @($u.friendRequestsSent) } else { @() }
+  $recvList = if ($u.friendRequestsReceived) { @($u.friendRequestsReceived) } else { @() }
 
   return [ordered]@{
-    name                = $u.name
-    email               = $u.email
-    assessmentCompleted = [bool]$u.assessmentCompleted
-    assessmentAnswers   = $u.assessmentAnswers
-    physicalLevel       = $u.physicalLevel
-    points              = [int]$u.points
-    breaks              = [int]$u.breaks
-    minutes             = [int]$u.minutes
-    categoryPoints      = $catPts
-    categoryMinutes     = $catMin
-    categoryThresholds  = $catThr
-    zone                = if ($u.zone) { $u.zone } else { "dos" }
-    lastActiveDate      = $u.lastActiveDate
-    completedTodayIds   = @($u.completedTodayIds)
+    name                   = $u.name
+    email                  = $u.email
+    assessmentCompleted    = [bool]$u.assessmentCompleted
+    assessmentAnswers      = $u.assessmentAnswers
+    physicalLevel          = $u.physicalLevel
+    points                 = [int]$u.points
+    breaks                 = [int]$u.breaks
+    minutes                = [int]$u.minutes
+    categoryPoints         = $catPts
+    categoryMinutes        = $catMin
+    categoryThresholds     = $catThr
+    zone                   = if ($u.zone) { $u.zone } else { "dos" }
+    lastActiveDate         = $u.lastActiveDate
+    completedTodayIds      = @($u.completedTodayIds)
+    friends                = $friendsList
+    friendRequestsSent     = $sentList
+    friendRequestsReceived = $recvList
+  }
+}
+
+function Get-UniqueEmails($arr) {
+  if ($null -eq $arr) { return @() }
+  $set = @()
+  foreach ($item in @($arr)) {
+    $clean = "$item".Trim().ToLower()
+    if ($clean -and ($set -notcontains $clean)) {
+      $set += $clean
+    }
+  }
+  return @($set)
+}
+
+function Build-FriendsView($me, $allUsers) {
+  $byEmail = @{}
+  foreach ($u in @($allUsers)) {
+    $byEmail[$u.email] = $u
+  }
+
+  $friendEmails = Get-UniqueEmails $me.friends
+  $inEmails = Get-UniqueEmails $me.friendRequestsReceived
+  $outEmails = Get-UniqueEmails $me.friendRequestsSent
+
+  $friends = @(
+    [ordered]@{
+      name   = $me.name
+      email  = $me.email
+      points = [int]$me.points
+      breaks = [int]$me.breaks
+      isUser = $true
+    }
+  )
+  foreach ($em in $friendEmails) {
+    if ($byEmail.ContainsKey($em)) {
+      $f = $byEmail[$em]
+      $friends += [ordered]@{
+        name   = $f.name
+        email  = $f.email
+        points = [int]$f.points
+        breaks = [int]$f.breaks
+        isUser = $false
+      }
+    }
+  }
+  $friends = @($friends | Sort-Object -Property points -Descending)
+
+  $incoming = @()
+  foreach ($em in $inEmails) {
+    $n = if ($byEmail.ContainsKey($em)) { $byEmail[$em].name } else { $em }
+    $incoming += [ordered]@{ email = $em; name = $n }
+  }
+
+  $outgoing = @()
+  foreach ($em in $outEmails) {
+    $n = if ($byEmail.ContainsKey($em)) { $byEmail[$em].name } else { $em }
+    $outgoing += [ordered]@{ email = $em; name = $n }
+  }
+
+  return [ordered]@{
+    friends  = @($friends)
+    incoming = @($incoming)
+    outgoing = @($outgoing)
   }
 }
 
@@ -170,18 +240,123 @@ try {
     if ($path -eq "/api/users" -and $req.HttpMethod -eq "GET") {
       $users = Read-UsersStore
       $emailParam = $req.QueryString["email"]
-      if ($emailParam) {
-        $target = $emailParam.Trim().ToLower()
-        $found = $users | Where-Object { $_.email -eq $target } | Select-Object -First 1
-        if (-not $found) {
-          Send-Json $res 404 @{ error = "Utilisateur introuvable" }
-        } else {
-          Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $found) }
-        }
-      } else {
-        $publicList = @($users | ForEach-Object { To-PublicUser $_ })
-        Send-Json $res 200 @{ ok = $true; users = $publicList }
+      if (-not $emailParam) {
+        Send-Json $res 400 @{ error = "E-mail requis" }
+        continue
       }
+      $target = $emailParam.Trim().ToLower()
+      $found = $users | Where-Object { $_.email -eq $target } | Select-Object -First 1
+      if (-not $found) {
+        Send-Json $res 404 @{ error = "Utilisateur introuvable" }
+      } else {
+        Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $found) }
+      }
+      continue
+    }
+
+    if ($path -eq "/api/friends" -and $req.HttpMethod -eq "GET") {
+      $emailParam = "$($req.QueryString['email'])".Trim().ToLower()
+      if ([string]::IsNullOrWhiteSpace($emailParam)) {
+        Send-Json $res 400 @{ error = "E-mail requis" }
+        continue
+      }
+      $users = @(Read-UsersStore)
+      $me = $users | Where-Object { $_.email -eq $emailParam } | Select-Object -First 1
+      if (-not $me) {
+        Send-Json $res 404 @{ error = "Utilisateur introuvable" }
+        continue
+      }
+      $view = Build-FriendsView $me $users
+      Send-Json $res 200 ([ordered]@{ ok = $true; friends = $view.friends; incoming = $view.incoming; outgoing = $view.outgoing })
+      continue
+    }
+
+    if ($path -eq "/api/friends" -and $req.HttpMethod -eq "POST") {
+      $payload = Read-RequestBody $req
+      $action = "$($payload.action)"
+      $meEmail = "$($payload.email)".Trim().ToLower()
+      $target = "$($payload.targetEmail)".Trim().ToLower()
+
+      if ([string]::IsNullOrWhiteSpace($meEmail) -or [string]::IsNullOrWhiteSpace($target)) {
+        Send-Json $res 400 @{ error = "Adresse e-mail requise." }
+        continue
+      }
+      if ($meEmail -eq $target) {
+        Send-Json $res 400 @{ error = "Vous ne pouvez pas vous ajouter vous-même." }
+        continue
+      }
+
+      $users = @(Read-UsersStore)
+      $meIdx = -1
+      $otherIdx = -1
+      for ($i = 0; $i -lt $users.Count; $i++) {
+        if ($users[$i].email -eq $meEmail) { $meIdx = $i }
+        if ($users[$i].email -eq $target) { $otherIdx = $i }
+      }
+
+      if ($meIdx -lt 0) { Send-Json $res 404 @{ error = "Compte introuvable." }; continue }
+      if ($otherIdx -lt 0) { Send-Json $res 404 @{ error = "Aucun compte trouvé avec cette adresse e-mail." }; continue }
+
+      $me = $users[$meIdx]
+      $other = $users[$otherIdx]
+
+      $meFriends = @(Get-UniqueEmails $me.friends)
+      $meSent = @(Get-UniqueEmails $me.friendRequestsSent)
+      $meRecv = @(Get-UniqueEmails $me.friendRequestsReceived)
+      $otherFriends = @(Get-UniqueEmails $other.friends)
+      $otherSent = @(Get-UniqueEmails $other.friendRequestsSent)
+      $otherRecv = @(Get-UniqueEmails $other.friendRequestsReceived)
+
+      $msg = ""
+      if ($action -eq "request") {
+        if ($meFriends -contains $target) {
+          Send-Json $res 400 @{ error = "Cette personne est déjà dans vos amis." }; continue
+        }
+        if ($meSent -contains $target) {
+          Send-Json $res 400 @{ error = "Demande déjà envoyée à cette personne." }; continue
+        }
+        if ($meRecv -contains $target) {
+          $meRecv = @($meRecv | Where-Object { $_ -ne $target })
+          $otherSent = @($otherSent | Where-Object { $_ -ne $meEmail })
+          $meFriends += $target
+          $otherFriends += $meEmail
+          $msg = "$($other.name) ajouté(e) à vos amis."
+        } else {
+          $meSent += $target
+          $otherRecv += $meEmail
+          $msg = "Demande d’amitié envoyée à $($other.name)."
+        }
+      } elseif ($action -eq "accept") {
+        $meRecv = @($meRecv | Where-Object { $_ -ne $target })
+        $otherSent = @($otherSent | Where-Object { $_ -ne $meEmail })
+        if ($meFriends -notcontains $target) { $meFriends += $target }
+        if ($otherFriends -notcontains $meEmail) { $otherFriends += $meEmail }
+        $msg = "$($other.name) fait maintenant partie de vos amis."
+      } elseif ($action -eq "decline") {
+        $meRecv = @($meRecv | Where-Object { $_ -ne $target })
+        $otherSent = @($otherSent | Where-Object { $_ -ne $meEmail })
+        $msg = "Demande refusée."
+      } elseif ($action -eq "remove") {
+        $meFriends = @($meFriends | Where-Object { $_ -ne $target })
+        $otherFriends = @($otherFriends | Where-Object { $_ -ne $meEmail })
+        $msg = "Ami retiré de votre liste."
+      } else {
+        Send-Json $res 400 @{ error = "Action invalide." }; continue
+      }
+
+      $me | Add-Member -NotePropertyName friends -NotePropertyValue @($meFriends) -Force
+      $me | Add-Member -NotePropertyName friendRequestsSent -NotePropertyValue @($meSent) -Force
+      $me | Add-Member -NotePropertyName friendRequestsReceived -NotePropertyValue @($meRecv) -Force
+      $other | Add-Member -NotePropertyName friends -NotePropertyValue @($otherFriends) -Force
+      $other | Add-Member -NotePropertyName friendRequestsSent -NotePropertyValue @($otherSent) -Force
+      $other | Add-Member -NotePropertyName friendRequestsReceived -NotePropertyValue @($otherRecv) -Force
+
+      $users[$meIdx] = $me
+      $users[$otherIdx] = $other
+      Write-UsersStore $users
+
+      $view = Build-FriendsView $me $users
+      Send-Json $res 200 ([ordered]@{ ok = $true; message = $msg; friends = $view.friends; incoming = $view.incoming; outgoing = $view.outgoing })
       continue
     }
 
@@ -240,9 +415,12 @@ try {
         categoryPoints      = @{ dos = 0; yeux = 0; jambes = 0; global = 0 }
         categoryMinutes     = @{ dos = 0; yeux = 0; jambes = 0; global = 0 }
         categoryThresholds  = @{ dos = 60; yeux = 60; jambes = 60; global = 60 }
-        zone                = "dos"
-        lastActiveDate      = (Get-Date -Format "yyyy-MM-dd")
-        completedTodayIds   = @()
+        zone                   = "dos"
+        lastActiveDate         = (Get-Date -Format "yyyy-MM-dd")
+        completedTodayIds      = @()
+        friends                = @()
+        friendRequestsSent     = @()
+        friendRequestsReceived = @()
       }
       $users += $newUser
       Write-UsersStore $users

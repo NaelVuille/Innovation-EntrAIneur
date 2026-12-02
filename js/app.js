@@ -480,6 +480,99 @@
     $('#aiFeedbackText').textContent = res.reply;
   }
 
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderFriendsView(data) {
+    const friends = Array.isArray(data?.friends) && data.friends.length
+      ? data.friends
+      : [{ name: currentUser.name, email: currentUser.email, points: currentUser.points, isUser: true }];
+    const incoming = Array.isArray(data?.incoming) ? data.incoming : [];
+    const outgoing = Array.isArray(data?.outgoing) ? data.outgoing : [];
+
+    const reqBox = $('#friendRequestsBox');
+    if (reqBox) {
+      if (incoming.length === 0 && outgoing.length === 0) {
+        reqBox.hidden = true;
+        reqBox.innerHTML = '';
+      } else {
+        reqBox.hidden = false;
+        const inHtml = incoming
+          .map(
+            (req) => `
+            <div class="friend-req-row">
+              <span><strong>${esc(req.name)}</strong> (${esc(req.email)}) souhaite vous ajouter</span>
+              <div class="friend-req-actions">
+                <button type="button" class="btn btn-primary btn-compact js-friend-accept" data-email="${esc(req.email)}">Accepter</button>
+                <button type="button" class="btn btn-compact js-friend-decline" data-email="${esc(req.email)}">Refuser</button>
+              </div>
+            </div>
+          `
+          )
+          .join('');
+        const outHtml = outgoing
+          .map(
+            (req) => `
+            <div class="friend-req-row muted">
+              <span>Demande en attente pour <strong>${esc(req.name)}</strong> (${esc(req.email)})</span>
+            </div>
+          `
+          )
+          .join('');
+        reqBox.innerHTML = inHtml + outHtml;
+
+        reqBox.querySelectorAll('.js-friend-accept').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const res = await core.sendFriendAction('accept', currentUser.email, btn.dataset.email);
+            if (res.ok) renderFriendsView(res);
+          });
+        });
+
+        reqBox.querySelectorAll('.js-friend-decline').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const res = await core.sendFriendAction('decline', currentUser.email, btn.dataset.email);
+            if (res.ok) renderFriendsView(res);
+          });
+        });
+      }
+    }
+
+    const emptyHint =
+      friends.length <= 1
+        ? `<p class="muted" style="font-size: 0.86rem; margin-top: 0.75rem;">Aucun ami ajouté pour le moment. Seules les personnes que vous connaissez et ajoutez apparaissent dans ce classement.</p>`
+        : '';
+
+    $('#leaderboardList').innerHTML =
+      friends
+        .map(
+          (p, idx) => `
+          <div class="peer-row ${p.isUser ? 'is-me' : ''}">
+            <span>0${idx + 1}</span>
+            <span>${esc(p.name)}</span>
+            <span class="tabular">${p.points} PTS</span>
+            ${
+              p.isUser
+                ? '<span></span>'
+                : `<button type="button" class="btn-link-muted js-friend-remove" data-email="${esc(p.email)}" title="Retirer">Retirer</button>`
+            }
+          </div>
+        `
+        )
+        .join('') + emptyHint;
+
+    $('#leaderboardList').querySelectorAll('.js-friend-remove').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const res = await core.sendFriendAction('remove', currentUser.email, btn.dataset.email);
+        if (res.ok) renderFriendsView(res);
+      });
+    });
+  }
+
   async function renderStats() {
     const level = Math.floor(currentUser.points / 100) + 1;
     const progress = currentUser.points % 100;
@@ -490,28 +583,8 @@
     $('#levelBadge').textContent = `NIVEAU ${String(level).padStart(2, '0')}`;
     $('#levelProgressBar').style.width = `${progress}%`;
 
-    const allUsers = await core.fetchAllUsers();
-    const peers = allUsers.length
-      ? allUsers.map((u) => ({
-          name: u.name,
-          pts: u.points || 0,
-          isUser: u.email === currentUser.email
-        }))
-      : [{ name: currentUser.name, pts: currentUser.points, isUser: true }];
-
-    peers.sort((a, b) => b.pts - a.pts);
-
-    $('#leaderboardList').innerHTML = peers
-      .map(
-        (p, idx) => `
-        <div class="peer-row ${p.isUser ? 'is-me' : ''}">
-          <span>0${idx + 1}</span>
-          <span>${p.name}</span>
-          <span>${p.pts} PTS</span>
-        </div>
-      `
-      )
-      .join('');
+    const friendsData = await core.fetchFriends(currentUser.email);
+    renderFriendsView(friendsData);
 
     const catGrid = $('#categoryStatsGrid');
     if (catGrid) {
@@ -612,7 +685,7 @@
   }
 
   async function shareChallenge() {
-    const text = `Score posture EntrAIneur : ${currentUser.points} PTS (${currentUser.breaks} pauses).`;
+    const text = `Rejoins-moi sur EntrAIneur ! Ajoute mon e-mail (${currentUser.email}) dans Progrès pour comparer nos pauses posture (${currentUser.points} PTS).`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'Défi EntrAIneur', text, url: window.location.href });
@@ -627,6 +700,29 @@
     } catch {
       alert(text);
     }
+  }
+
+  async function handleAddFriend(e) {
+    e.preventDefault();
+    if (!currentUser) return;
+    const input = $('#friendEmailInput');
+    const msgEl = $('#friendActionMsg');
+    const targetEmail = input.value.trim().toLowerCase();
+    msgEl.hidden = true;
+
+    const res = await core.sendFriendAction('request', currentUser.email, targetEmail);
+    if (!res.ok) {
+      msgEl.textContent = res.error;
+      msgEl.style.color = 'var(--accent)';
+      msgEl.hidden = false;
+      return;
+    }
+
+    input.value = '';
+    msgEl.textContent = res.message || 'Demande envoyée.';
+    msgEl.style.color = 'var(--ink)';
+    msgEl.hidden = false;
+    renderFriendsView(res);
   }
 
   async function init() {
@@ -669,6 +765,7 @@
     $('#btnBackToPauses').addEventListener('click', () => switchView('view-today'));
     $('#btnNextExercise').addEventListener('click', selectNextExercise);
     $('#btnShareChallenge').addEventListener('click', shareChallenge);
+    $('#friendAddForm').addEventListener('submit', handleAddFriend);
 
     setAuthMode('register');
 

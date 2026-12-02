@@ -105,7 +105,10 @@ export function defaultProfile(name, email) {
     categoryThresholds: { dos: 60, yeux: 60, jambes: 60, global: 60 },
     zone: 'dos',
     lastActiveDate: new Date().toISOString().slice(0, 10),
-    completedTodayIds: []
+    completedTodayIds: [],
+    friends: [],
+    friendRequestsSent: [],
+    friendRequestsReceived: []
   };
 }
 
@@ -120,4 +123,16 @@ export async function findUserByEmail(email) {
   );
   if (!ok || !Array.isArray(data) || data.length === 0) return null;
   return data[0];
+}
+
+export async function updateUserProfileRow(email, profile) {
+  const { ok, data, status } = await supabaseFetch(
+    `${TABLE}?email=eq.${encodeURIComponent(email)}`,
+    {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ name: profile.name, profile })
+    }
+  );
+  return { ok, data, status };
 }
