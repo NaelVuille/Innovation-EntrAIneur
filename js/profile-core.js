@@ -169,8 +169,41 @@ window.CadenceCore = (() => {
     localStorage.removeItem(SESSION_KEY);
   }
 
+  function validatePassword(password, email = '') {
+    const pwd = String(password || '');
+    const rules = {
+      length: pwd.length >= 8,
+      upper: /[A-Z]/.test(pwd),
+      lower: /[a-z]/.test(pwd),
+      digit: /[0-9]/.test(pwd),
+      special: /[^A-Za-z0-9]/.test(pwd)
+    };
+    const noEdgeSpaces = pwd === pwd.trim();
+    const localPart = String(email || '').split('@')[0].trim().toLowerCase();
+    const containsEmail = localPart.length >= 3 && pwd.toLowerCase().includes(localPart);
+
+    let error = '';
+    if (!noEdgeSpaces) {
+      error = 'Le mot de passe ne doit pas commencer ou finir par un espace.';
+    } else if (!rules.length || !rules.upper || !rules.lower || !rules.digit || !rules.special) {
+      error = 'Le mot de passe doit contenir au moins 8 caractères, 1 majuscule, 1 minuscule, 1 chiffre et 1 caractère spécial.';
+    } else if (containsEmail) {
+      error = 'Le mot de passe ne doit pas contenir votre adresse e-mail.';
+    }
+
+    return {
+      valid: !error,
+      error,
+      rules
+    };
+  }
+
   async function registerUser({ name, email, password }) {
     const cleanEmail = email.trim().toLowerCase();
+    const check = validatePassword(password, cleanEmail);
+    if (!check.valid) {
+      return { ok: false, error: check.error };
+    }
     try {
       const res = await fetch('./api/users/register', {
         method: 'POST',
@@ -436,6 +469,7 @@ window.CadenceCore = (() => {
   return {
     LEVEL_PROFILES,
     CATEGORY_META,
+    validatePassword,
     registerUser,
     loginUser,
     getSessionUser,

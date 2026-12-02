@@ -62,7 +62,14 @@
 
             <div>
               <label for="authPassword" class="field-label">Mot de passe</label>
-              <input type="password" id="authPassword" class="field-control" required minlength="4" placeholder="4 caractères minimum" autocomplete="current-password" />
+              <input type="password" id="authPassword" class="field-control" required minlength="8" placeholder="8 caractères, majuscule, chiffre, spécial" autocomplete="new-password" />
+              <ul class="password-rules" id="passwordRulesBox" aria-live="polite">
+                <li data-rule="length">8 caractères minimum</li>
+                <li data-rule="upper">1 majuscule (A-Z)</li>
+                <li data-rule="lower">1 minuscule (a-z)</li>
+                <li data-rule="digit">1 chiffre (0-9)</li>
+                <li data-rule="special">1 caractère spécial (!@#$…)</li>
+              </ul>
             </div>
 
             <p class="form-error" id="authError" hidden></p>

@@ -69,6 +69,20 @@
   // =========================================================================
   // AUTHENTIFICATION & REDIRECTION VERS estimation.html
   // =========================================================================
+  function updatePasswordRulesUI() {
+    const box = $('#passwordRulesBox');
+    if (!box) return;
+    const isReg = authMode === 'register';
+    box.hidden = !isReg;
+    if (!isReg) return;
+
+    const { rules } = core.validatePassword($('#authPassword').value, $('#authEmail').value);
+    Object.entries(rules).forEach(([key, met]) => {
+      const li = box.querySelector(`[data-rule="${key}"]`);
+      if (li) li.classList.toggle('is-met', met);
+    });
+  }
+
   function setAuthMode(mode) {
     authMode = mode;
     const isReg = mode === 'register';
@@ -76,8 +90,15 @@
     $('#btnModeLogin').setAttribute('aria-selected', String(!isReg));
     $('#registerNameField').hidden = !isReg;
     $('#authName').required = isReg;
+    const pwdInput = $('#authPassword');
+    pwdInput.minLength = isReg ? 8 : 1;
+    pwdInput.placeholder = isReg
+      ? '8 caractères, majuscule, chiffre, spécial'
+      : 'Votre mot de passe';
+    pwdInput.autocomplete = isReg ? 'new-password' : 'current-password';
     $('#btnAuthSubmitText').textContent = isReg ? 'Créer le compte' : 'Se connecter';
     $('#authError').hidden = true;
+    updatePasswordRulesUI();
   }
 
   function showAuthScreen() {
@@ -622,6 +643,8 @@
 
     $('#btnModeRegister').addEventListener('click', () => setAuthMode('register'));
     $('#btnModeLogin').addEventListener('click', () => setAuthMode('login'));
+    $('#authPassword').addEventListener('input', updatePasswordRulesUI);
+    $('#authEmail').addEventListener('input', updatePasswordRulesUI);
     $('#authForm').addEventListener('submit', handleAuthSubmit);
     $('#btnLogout').addEventListener('click', logout);
 

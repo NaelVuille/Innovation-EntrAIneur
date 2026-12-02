@@ -1,4 +1,4 @@
-import { defaultProfile, findUserByEmail, hashPassword, supabaseFetch, toPublicUser } from '../_store.js';
+import { defaultProfile, findUserByEmail, hashPassword, supabaseFetch, toPublicUser, validatePasswordStrength } from '../_store.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -11,8 +11,13 @@ export default async function handler(req, res) {
     const cleanPass = String(password || '');
     const cleanName = String(name || '').trim() || 'Utilisateur';
 
-    if (!cleanEmail || cleanPass.length < 4) {
-      return res.status(400).json({ error: 'E-mail ou mot de passe invalide.' });
+    if (!cleanEmail) {
+      return res.status(400).json({ error: 'Adresse e-mail requise.' });
+    }
+
+    const pwdError = validatePasswordStrength(cleanPass, cleanEmail);
+    if (pwdError) {
+      return res.status(400).json({ error: pwdError });
     }
 
     const existing = await findUserByEmail(cleanEmail);

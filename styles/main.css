@@ -393,6 +393,30 @@ h3 {
   color: var(--accent);
 }
 
+.password-rules {
+  list-style: none;
+  margin-top: 0.55rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 0.75rem;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.password-rules li::before {
+  content: '○ ';
+  font-weight: 700;
+}
+
+.password-rules li.is-met {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.password-rules li.is-met::before {
+  content: '✓ ';
+}
+
 /* Estimation physique */
 .estimation-shell {
   max-width: 48rem;

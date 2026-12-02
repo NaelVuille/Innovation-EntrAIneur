@@ -34,16 +34,40 @@ export async function supabaseFetch(path, options = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
-export function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('base64');
-  const hash = crypto.pbkdf2Sync(password, Buffer.from(salt, 'base64'), 10000, 32, 'sha256').toString('base64');
-  return { salt, hash };
+export function validatePasswordStrength(password, email = '') {
+  const pwd = String(password || '');
+  if (pwd !== pwd.trim()) {
+    return 'Le mot de passe ne doit pas commencer ou finir par un espace.';
+  }
+  if (
+    pwd.length < 8 ||
+    !/[A-Z]/.test(pwd) ||
+    !/[a-z]/.test(pwd) ||
+    !/[0-9]/.test(pwd) ||
+    !/[^A-Za-z0-9]/.test(pwd)
+  ) {
+    return 'Le mot de passe doit contenir au moins 8 caractères, 1 majuscule, 1 minuscule, 1 chiffre et 1 caractère spécial.';
+  }
+  const localPart = String(email || '').split('@')[0].trim().toLowerCase();
+  if (localPart.length >= 3 && pwd.toLowerCase().includes(localPart)) {
+    return 'Le mot de passe ne doit pas contenir votre adresse e-mail.';
+  }
+  return null;
 }
 
-export function verifyPassword(password, saltB64, expectedHashB64) {
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('base64');
+  const hash = crypto.pbkdf2Sync(password, Buffer.from(salt, 'base64'), 100000, 32, 'sha256').toString('base64');
+  return { salt, hash: `v2:${hash}` };
+}
+
+export function verifyPassword(password, saltB64, expectedHash) {
   try {
-    const actual = crypto.pbkdf2Sync(password, Buffer.from(saltB64, 'base64'), 10000, 32, 'sha256');
-    const expected = Buffer.from(expectedHashB64, 'base64');
+    const isV2 = String(expectedHash || '').startsWith('v2:');
+    const iterations = isV2 ? 100000 : 10000;
+    const rawHashB64 = isV2 ? expectedHash.slice(3) : expectedHash;
+    const actual = crypto.pbkdf2Sync(password, Buffer.from(saltB64, 'base64'), iterations, 32, 'sha256');
+    const expected = Buffer.from(rawHashB64, 'base64');
     if (actual.length !== expected.length) return false;
     return crypto.timingSafeEqual(actual, expected);
   } catch {

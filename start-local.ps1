@@ -192,8 +192,29 @@ try {
       $name = "$($payload.name)".Trim()
       if ([string]::IsNullOrWhiteSpace($name)) { $name = "Utilisateur" }
 
-      if ([string]::IsNullOrWhiteSpace($email) -or $password.Length -lt 4) {
-        Send-Json $res 400 @{ error = "E-mail ou mot de passe invalide." }
+      if ([string]::IsNullOrWhiteSpace($email)) {
+        Send-Json $res 400 @{ error = "Adresse e-mail requise." }
+        continue
+      }
+
+      $hasUpper = $password -cmatch "[A-Z]"
+      $hasLower = $password -cmatch "[a-z]"
+      $hasDigit = $password -match "[0-9]"
+      $hasSpecial = $password -match "[^A-Za-z0-9]"
+      $noEdgeSpaces = $password -eq $password.Trim()
+      $localPart = ($email -split "@")[0].Trim().ToLower()
+      $containsEmail = ($localPart.Length -ge 3) -and $password.ToLower().Contains($localPart)
+
+      if (-not $noEdgeSpaces) {
+        Send-Json $res 400 @{ error = "Le mot de passe ne doit pas commencer ou finir par un espace." }
+        continue
+      }
+      if ($password.Length -lt 8 -or -not $hasUpper -or -not $hasLower -or -not $hasDigit -or -not $hasSpecial) {
+        Send-Json $res 400 @{ error = "Le mot de passe doit contenir au moins 8 caractères, 1 majuscule, 1 minuscule, 1 chiffre et 1 caractère spécial." }
+        continue
+      }
+      if ($containsEmail) {
+        Send-Json $res 400 @{ error = "Le mot de passe ne doit pas contenir votre adresse e-mail." }
         continue
       }
 
