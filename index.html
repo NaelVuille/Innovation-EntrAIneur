@@ -307,7 +307,17 @@
               <h2 id="profileLevelTitle" style="margin-top: 0.45rem;">Condition modérée</h2>
               <p id="profileLevelDesc" class="muted" style="margin-top: 0.5rem;"></p>
 
-              <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
+              <div class="settings-prefs-block">
+                <label class="setting-toggle-row" for="toggleAutoCamera">
+                  <span>
+                    <strong class="setting-toggle-title">Caméra automatique</strong>
+                    <span class="setting-toggle-sub">Active la caméra dès l’ouverture d’une séance.</span>
+                  </span>
+                  <input type="checkbox" id="toggleAutoCamera" class="toggle-switch" />
+                </label>
+              </div>
+
+              <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
                 <button type="button" class="btn" id="btnLogout" style="width: 100%;">
                   <span>Se déconnecter</span>
                 </button>

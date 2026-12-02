@@ -104,6 +104,7 @@ export function defaultProfile(name, email) {
     categoryMinutes: { dos: 0, yeux: 0, jambes: 0, global: 0 },
     categoryThresholds: { dos: 60, yeux: 60, jambes: 60, global: 60 },
     zone: 'dos',
+    autoCamera: false,
     lastActiveDate: new Date().toISOString().slice(0, 10),
     completedTodayIds: [],
     friends: [],

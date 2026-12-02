@@ -151,6 +151,7 @@ function To-PublicUser($u) {
     categoryMinutes        = $catMin
     categoryThresholds     = $catThr
     zone                   = if ($u.zone) { $u.zone } else { "dos" }
+    autoCamera             = [bool]$u.autoCamera
     lastActiveDate         = $u.lastActiveDate
     completedTodayIds      = @($u.completedTodayIds)
     friends                = $friendsList
@@ -476,6 +477,7 @@ try {
           if ($null -ne $payload.categoryMinutes) { $u | Add-Member -NotePropertyName categoryMinutes -NotePropertyValue $payload.categoryMinutes -Force }
           if ($null -ne $payload.categoryThresholds) { $u | Add-Member -NotePropertyName categoryThresholds -NotePropertyValue $payload.categoryThresholds -Force }
           if ($null -ne $payload.zone) { $u.zone = "$($payload.zone)" }
+          if ($null -ne $payload.autoCamera) { $u | Add-Member -NotePropertyName autoCamera -NotePropertyValue ([bool]$payload.autoCamera) -Force }
           if ($null -ne $payload.lastActiveDate) { $u.lastActiveDate = "$($payload.lastActiveDate)" }
           if ($null -ne $payload.completedTodayIds) { $u.completedTodayIds = @($payload.completedTodayIds) }
           $users[$i] = $u

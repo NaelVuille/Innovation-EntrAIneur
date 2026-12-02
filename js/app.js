@@ -165,13 +165,7 @@
     clearInterval(exInterval);
     sitRunning = false;
     exRunning = false;
-    if (cameraStream) {
-      cameraStream.getTracks().forEach((t) => t.stop());
-      cameraStream = null;
-      $('#coachVideo').srcObject = null;
-      $('#cameraViewport').setAttribute('data-camera-state', 'off');
-      $('#btnCameraText').textContent = 'Activer caméra';
-    }
+    stopCamera();
     core.clearSession();
     currentUser = null;
     $('#authForm').reset();
@@ -188,8 +182,13 @@
   }
 
   function switchView(viewId) {
-    if (viewId === 'view-coach' && exCompletedInSession) {
-      selectNextExercise();
+    if (viewId === 'view-coach') {
+      if (exCompletedInSession) {
+        selectNextExercise();
+      }
+      if (currentUser?.autoCamera && !cameraStream) {
+        startCamera();
+      }
     }
     if (viewId === 'view-social' && currentUser) {
       core.fetchFriends(currentUser.email).then(renderFriendsView);
@@ -469,22 +468,26 @@
     renderUpgradeBanners();
   }
 
-  async function toggleCamera() {
+  function stopCamera() {
     const viewport = $('#cameraViewport');
     if (cameraStream) {
       cameraStream.getTracks().forEach((t) => t.stop());
       cameraStream = null;
-      $('#coachVideo').srcObject = null;
-      viewport.setAttribute('data-camera-state', 'off');
-      $('#btnCameraText').textContent = 'Activer la caméra';
-      updateLiveCheckLabel();
-      return;
     }
+    $('#coachVideo').srcObject = null;
+    viewport.setAttribute('data-camera-state', 'off');
+    $('#btnCameraText').textContent = 'Activer la caméra';
+    updateLiveCheckLabel();
+  }
+
+  async function startCamera() {
+    if (cameraStream) return true;
+    const viewport = $('#cameraViewport');
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       $('#aiFeedbackText').textContent =
         'Capteur caméra indisponible. Poursuivez le chronomètre normalement.';
-      return;
+      return false;
     }
 
     try {
@@ -498,10 +501,20 @@
       viewport.setAttribute('data-camera-state', 'active');
       $('#btnCameraText').textContent = 'Couper la caméra';
       updateLiveCheckLabel();
+      return true;
     } catch {
       $('#aiFeedbackText').textContent =
         'Accès caméra refusé. Utilisez le mode chronomètre sans capteur.';
+      return false;
     }
+  }
+
+  async function toggleCamera() {
+    if (cameraStream) {
+      stopCamera();
+      return;
+    }
+    await startCamera();
   }
 
   function captureEphemeralFrame() {
@@ -741,6 +754,10 @@
     $('#profileAccountMeta').textContent = `${currentUser.name} // ${currentUser.email}`.toUpperCase();
     $('#profileLevelTitle').textContent = profile.title;
     $('#profileLevelDesc').textContent = profile.summary;
+    const autoCamToggle = $('#toggleAutoCamera');
+    if (autoCamToggle) {
+      autoCamToggle.checked = Boolean(currentUser.autoCamera);
+    }
 
     core.renderAssessmentForm(
       $('#settingsAssessmentForm'),
@@ -846,6 +863,11 @@
 
     $('#btnToggleSitTimer').addEventListener('click', toggleSitTimer);
     $('#btnToggleCamera').addEventListener('click', toggleCamera);
+    $('#toggleAutoCamera')?.addEventListener('change', async (e) => {
+      if (!currentUser) return;
+      currentUser.autoCamera = Boolean(e.target.checked);
+      await core.persistUser(currentUser);
+    });
     $('#btnStartExercise').addEventListener('click', toggleExerciseTimer);
     $('#btnAnalyzePosture').addEventListener('click', () => handleAnalyzePosture(false));
     $('#btnToggleVoice').addEventListener('click', toggleVoice);
