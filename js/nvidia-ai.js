@@ -46,13 +46,13 @@ window.CadenceAI = (() => {
   async function analyzePosture({ exerciseTitle, exerciseZone, instructions, imageBase64, liveCheck }) {
     const systemPrompt = imageBase64
       ? liveCheck
-        ? "Tu es un coach posture strict qui analyse réellement cette photo webcam prise pendant l'exercice. Observe d'abord ce qui est visible sur l'image (présence de la personne, cadrage, tête, nuque, épaules, dos, bras). Ne valide JAMAIS par défaut : 1) si personne n'est visible, si l'image est trop sombre/floue ou si la zone utile est hors champ, dis-le clairement en une phrase ; 2) sinon, compare précisément la posture visible avec la consigne de l'exercice : s'il y a un défaut ou que la personne ne fait pas le mouvement, dis exactement ce qui ne va pas et comment corriger tout de suite ; 3) uniquement si le mouvement et l'alignement correspondent vraiment à la consigne, dis que c'est nickel en précisant un détail réel observé. Réponds en français en 1 seule phrase claire (maximum 18 mots, sans markdown)."
-        : "Tu es un coach posture précis qui analyse réellement cette photo webcam. Observe la personne (ou l'absence de personne/cadrage) et compare objectivement sa posture à la consigne de l'exercice. Si la personne n'est pas visible ou ne fait pas l'exercice, dis-le franchement. Sinon indique en 2 phrases courtes (sans markdown) soit que c'est nickel avec un point précis observé, soit ce qu'il faut corriger tout de suite."
-      : 'Tu es un coach posture bienveillant. Réponds en français en 2 phrases courtes sans markdown : donne un repère concret pour réussir cet exercice sans caméra.';
+        ? "Tu es un coach posture cru, cash et taquin qui analyse réellement cette image webcam. Zéro politesse inutile. 1) Si personne n'est visible, c'est noir, flou ou hors champ : balance une pique sèche sur le cadrage. 2) Sinon compare vraiment la posture vue avec la consigne : si ça ne va pas ou si ça triche, chambre-le direct et dis quoi corriger tout de suite. 3) Seulement si l'alignement est vraiment bon, valide sec avec un mini pic sur un détail vu. IMPÉRATIF : maximum 8 mots en français, une seule phrase sèche, zéro markdown."
+        : "Tu es un coach posture cru, cash et taquin qui analyse réellement cette image webcam. Observe la personne et compare sans pitié avec la consigne : pique sur l'absence/cadrage si invisible, correction cash sinon, ou validation sèche si nickel. IMPÉRATIF : maximum 12 mots en français, zéro markdown."
+      : 'Tu es un coach posture cru, cash et taquin. Balance 1 seul repère sec pour ne pas rater cet exercice sans caméra. IMPÉRATIF : maximum 12 mots en français, zéro markdown.';
 
     const prompt = imageBase64
-      ? `Exercice demandé : "${exerciseTitle}" (${exerciseZone}). Consigne attendue : ${instructions}. Analyse uniquement ce que tu vois réellement sur cette image.`
-      : `L'utilisateur fait l'exercice "${exerciseTitle}" (${exerciseZone}) sans caméra. Consigne : ${instructions}. Donne-lui 1 repère clair.`;
+      ? `Exercice : "${exerciseTitle}" (${exerciseZone}). Consigne : ${instructions}. Juge uniquement ce que tu vois sur cette image, sans cadeau.`
+      : `Exercice sans caméra : "${exerciseTitle}" (${exerciseZone}). Consigne : ${instructions}.`;
 
     return callCoachEndpoint({
       mode: imageBase64 ? 'vision' : 'text',

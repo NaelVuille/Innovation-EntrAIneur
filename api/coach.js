@@ -26,11 +26,11 @@ async function callNvidiaChat(apiKey, model, systemPrompt, userContent) {
     body: JSON.stringify({
       model,
       messages: [
-        { role: 'system', content: systemPrompt || 'Tu es un coach posture concis en français.' },
+        { role: 'system', content: systemPrompt || 'Tu es un coach posture cru, taquin et ultra bref en français.' },
         { role: 'user', content: userContent }
       ],
-      max_tokens: 220,
-      temperature: 0.25,
+      max_tokens: 90,
+      temperature: 0.45,
       chat_template_kwargs: { enable_thinking: false }
     })
   });
