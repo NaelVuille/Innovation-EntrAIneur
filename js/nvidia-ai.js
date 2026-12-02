@@ -43,15 +43,30 @@ window.CadenceAI = (() => {
     };
   }
 
-  async function analyzePosture({ exerciseTitle, exerciseZone, instructions, imageBase64, liveCheck }) {
+  function getZoneCameraGuidance(zoneId, instructions) {
+    const lower = String(instructions || '').toLowerCase();
+    if (zoneId === 'yeux') {
+      return "Contexte webcam : c'est un exercice des YEUX. Voir uniquement le visage, les yeux et les épaules face caméra est le cadrage normal et suffisant ! Ne demande jamais de voir le reste du corps. Valide franchement si la personne est bien là, détendue, et suit la consigne (regard au loin/pouce/yeux fermés sans plisser le front).";
+    }
+    if (zoneId === 'dos') {
+      if (lower.includes('debout') || lower.includes('mur') || lower.includes('derrière')) {
+        return "Contexte webcam : l'exercice demande un mouvement debout ou du dos/bras ; valide si les épaules/bras visibles respectent l'alignement, sinon corrige ou demande juste de reculer d'un pas si hors champ.";
+      }
+      return "Contexte webcam : exercice nuque/épaules réalisable assis. Voir la tête, le cou et les épaules suffit amplement pour juger et valider.";
+    }
+    return "Contexte webcam : si la consigne exige de voir les jambes ou les pieds et que seul le buste est visible, signale gentiment de reculer ; sinon juge honnêtement ce qui est visible sans inventer de faute.";
+  }
+
+  async function analyzePosture({ exerciseTitle, exerciseZone, zoneId, instructions, imageBase64, liveCheck }) {
+    const zoneGuide = getZoneCameraGuidance(zoneId, instructions);
     const systemPrompt = imageBase64
       ? liveCheck
-        ? "Tu es un vrai coach humain à l'oral qui tutoie, chambre et parle simple (zéro phrase de robot type 'il m'est impossible de', 'je ne suis pas en mesure', 'aucune personne n'est visible'). Parle comme un pote exigeant : 'Je vois pas ton dos !', 'Tu triches, t'es avachi !', 'Baisse tes épaules !', 'Nickel, bouge plus !'. 1) Hors champ/sombre : dis direct ce qu'on voit pas ('Je vois que ta tête !'). 2) Mauvaise posture : chambre cash et dis quoi bouger. 3) Bonne posture : valide sec avec un mini pic. MAX 7 MOTS, sans guillemets ni markdown."
-        : "Tu es un vrai coach humain à l'oral qui tutoie, chambre et parle simple (interdit de dire 'il m'est impossible de', 'je ne peux pas analyser', 'aucune personne'). Regarde vraiment l'image : dis direct ce que tu vois ou pas ('Je vois pas ton dos !'), corrige cash ce qui cloche ou valide sec si c'est nickel. MAX 10 MOTS, sans markdown."
-      : "Tu es un vrai coach humain à l'oral qui tutoie, chambre et parle simple (interdit aux phrases de robot). Donne 1 repère cash pour réussir cet exercice sans caméra. MAX 10 MOTS, sans markdown.";
+        ? `Tu es un coach humain à l'oral : tu tutoies, tu es cash, un peu taquin mais juste et naturel (zéro phrase de robot). ${zoneGuide} Règles strictes : 1) Uniquement si l'image est noire/vide/sans personne, vanne vite fait sur son absence. 2) Si la personne respecte la consigne sur ce qu'on voit, VALIDE-LA franchement avec une touche taquine positive (n'invente jamais de faux défaut et ne critique jamais le cadrage si le visage/haut du corps suffit). 3) Seulement si un vrai défaut visible contredit la consigne, chambre direct et dis quoi corriger. MAX 8 MOTS en français, sans guillemets ni markdown.`
+        : `Tu es un coach humain à l'oral : tu tutoies, tu es cash, drôle, taquin mais juste (zéro phrase de robot). ${zoneGuide} Regarde honnêtement l'image : valide si c'est bien exécuté sur la zone attendue, ou corrige cash un vrai défaut visible. MAX 10 MOTS en français, sans markdown.`
+      : "Tu es un coach humain à l'oral qui tutoie, chambre gentiment et parle simple (zéro phrase de robot). Donne 1 repère cash pour réussir cet exercice sans caméra. MAX 10 MOTS, sans markdown.";
 
     const prompt = imageBase64
-      ? `Exercice : "${exerciseTitle}" (${exerciseZone}). Consigne : ${instructions}. Juge uniquement ce que tu vois sur cette image, sans cadeau.`
+      ? `Exercice : "${exerciseTitle}" (${exerciseZone}). Consigne : ${instructions}. Dis ce qu'il en est honnêtement d'après l'image.`
       : `Exercice sans caméra : "${exerciseTitle}" (${exerciseZone}). Consigne : ${instructions}.`;
 
     return callCoachEndpoint({

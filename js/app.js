@@ -827,6 +827,7 @@
       const res = await window.CadenceAI.analyzePosture({
         exerciseTitle: variant.title,
         exerciseZone: activeExercise.zoneLabel,
+        zoneId: activeExercise.zone,
         instructions: variant.instructions,
         imageBase64: frame,
         liveCheck: isAutoLive === true
