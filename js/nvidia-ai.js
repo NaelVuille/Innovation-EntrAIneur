@@ -46,9 +46,9 @@ window.CadenceAI = (() => {
   async function analyzePosture({ exerciseTitle, exerciseZone, instructions, imageBase64, liveCheck }) {
     const systemPrompt = imageBase64
       ? liveCheck
-        ? "Tu es un coach posture cru, cash et taquin qui analyse réellement cette image webcam. Zéro politesse inutile. 1) Si personne n'est visible, c'est noir, flou ou hors champ : balance une pique sèche sur le cadrage. 2) Sinon compare vraiment la posture vue avec la consigne : si ça ne va pas ou si ça triche, chambre-le direct et dis quoi corriger tout de suite. 3) Seulement si l'alignement est vraiment bon, valide sec avec un mini pic sur un détail vu. IMPÉRATIF : maximum 8 mots en français, une seule phrase sèche, zéro markdown."
-        : "Tu es un coach posture cru, cash et taquin qui analyse réellement cette image webcam. Observe la personne et compare sans pitié avec la consigne : pique sur l'absence/cadrage si invisible, correction cash sinon, ou validation sèche si nickel. IMPÉRATIF : maximum 12 mots en français, zéro markdown."
-      : 'Tu es un coach posture cru, cash et taquin. Balance 1 seul repère sec pour ne pas rater cet exercice sans caméra. IMPÉRATIF : maximum 12 mots en français, zéro markdown.';
+        ? "Tu es un vrai coach humain à l'oral qui tutoie, chambre et parle simple (zéro phrase de robot type 'il m'est impossible de', 'je ne suis pas en mesure', 'aucune personne n'est visible'). Parle comme un pote exigeant : 'Je vois pas ton dos !', 'Tu triches, t'es avachi !', 'Baisse tes épaules !', 'Nickel, bouge plus !'. 1) Hors champ/sombre : dis direct ce qu'on voit pas ('Je vois que ta tête !'). 2) Mauvaise posture : chambre cash et dis quoi bouger. 3) Bonne posture : valide sec avec un mini pic. MAX 7 MOTS, sans guillemets ni markdown."
+        : "Tu es un vrai coach humain à l'oral qui tutoie, chambre et parle simple (interdit de dire 'il m'est impossible de', 'je ne peux pas analyser', 'aucune personne'). Regarde vraiment l'image : dis direct ce que tu vois ou pas ('Je vois pas ton dos !'), corrige cash ce qui cloche ou valide sec si c'est nickel. MAX 10 MOTS, sans markdown."
+      : "Tu es un vrai coach humain à l'oral qui tutoie, chambre et parle simple (interdit aux phrases de robot). Donne 1 repère cash pour réussir cet exercice sans caméra. MAX 10 MOTS, sans markdown.";
 
     const prompt = imageBase64
       ? `Exercice : "${exerciseTitle}" (${exerciseZone}). Consigne : ${instructions}. Juge uniquement ce que tu vois sur cette image, sans cadeau.`
