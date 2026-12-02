@@ -17,8 +17,11 @@
   let exInterval = null;
   let exRemainingSec = 120;
   let exTotalSec = 120;
+  let exElapsedSec = 0;
   let exRunning = false;
   let exCompletedInSession = false;
+  let aiCheckInFlight = false;
+  let voiceEnabled = true;
 
   let cameraStream = null;
 
@@ -328,10 +331,32 @@
     });
   }
 
+  function updateLiveCheckLabel() {
+    const el = $('#liveCheckStatus');
+    if (!el) return;
+    if (exCompletedInSession) {
+      el.textContent = 'Séance terminée';
+      return;
+    }
+    if (!cameraStream) {
+      el.textContent = 'Vérif auto 5 s : caméra OFF';
+      return;
+    }
+    if (!exRunning) {
+      el.textContent = 'Vérif auto 5 s prête';
+      return;
+    }
+    const nextIn = 5 - (exElapsedSec % 5);
+    el.textContent = aiCheckInFlight ? 'Analyse en cours…' : `Prochaine vérif : ${nextIn} s`;
+  }
+
   function selectExercise(ex) {
     clearInterval(exInterval);
+    window.CadenceAI.stopSpeaking();
     exRunning = false;
     exCompletedInSession = false;
+    exElapsedSec = 0;
+    aiCheckInFlight = false;
     activeExercise = ex;
     const variant = getUserVariant(ex);
     exRemainingSec = variant.durationSec;
@@ -347,6 +372,8 @@
     $('#btnCompleteExercise').disabled = false;
     $('#btnStartExText').textContent = 'Démarrer';
     $('#btnCompleteExercise').querySelector('span').textContent = "J'ai terminé";
+    $('#aiFeedbackText').textContent = 'Démarrez l’exercice : le coach vérifie votre posture toutes les 5 secondes si la caméra est activée.';
+    updateLiveCheckLabel();
   }
 
   function toggleExerciseTimer() {
@@ -355,20 +382,38 @@
     if (exRunning) {
       clearInterval(exInterval);
       exRunning = false;
+      window.CadenceAI.stopSpeaking();
       $('#btnStartExText').textContent = 'Reprendre';
+      updateLiveCheckLabel();
       return;
     }
 
+    const isFreshStart = exElapsedSec === 0;
     exRunning = true;
     $('#btnStartExText').textContent = 'Pause';
+    updateLiveCheckLabel();
+
+    if (isFreshStart && voiceEnabled && activeExercise) {
+      const variant = getUserVariant(activeExercise);
+      window.CadenceAI.speak(`${variant.title}. ${variant.instructions}`);
+    }
+
     exInterval = setInterval(() => {
       exRemainingSec -= 1;
+      exElapsedSec += 1;
       $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
       updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
+      updateLiveCheckLabel();
+
       if (exRemainingSec <= 0) {
         clearInterval(exInterval);
         exRunning = false;
         completeActiveExercise();
+        return;
+      }
+
+      if (cameraStream && exElapsedSec > 0 && exElapsedSec % 5 === 0 && !aiCheckInFlight) {
+        handleAnalyzePosture(true);
       }
     }, 1000);
   }
@@ -409,10 +454,15 @@
     $('#btnCompleteExercise').disabled = true;
     $('#btnStartExText').textContent = 'Temps écoulé';
     $('#btnCompleteExercise').querySelector('span').textContent = 'Séance validée';
+    updateLiveCheckLabel();
 
     await core.persistUser(currentUser);
     notifyUser('Pause validée', `+${variant.points} pts ajoutés.`);
-    $('#aiFeedbackText').textContent = `Séance validée : +${variant.points} pts crédités (une seule validation par séance).`;
+    const doneMsg = `Séance validée : bravo ${currentUser.name}, +${variant.points} points gagnés.`;
+    $('#aiFeedbackText').textContent = doneMsg;
+    if (voiceEnabled) {
+      window.CadenceAI.speak(`Bravo ${currentUser.name}, séance validée !`);
+    }
 
     renderExercises();
     renderStats();
@@ -426,7 +476,8 @@
       cameraStream = null;
       $('#coachVideo').srcObject = null;
       viewport.setAttribute('data-camera-state', 'off');
-      $('#btnCameraText').textContent = 'Activer caméra';
+      $('#btnCameraText').textContent = 'Activer la caméra';
+      updateLiveCheckLabel();
       return;
     }
 
@@ -443,7 +494,8 @@
       });
       $('#coachVideo').srcObject = cameraStream;
       viewport.setAttribute('data-camera-state', 'active');
-      $('#btnCameraText').textContent = 'Couper caméra';
+      $('#btnCameraText').textContent = 'Couper la caméra';
+      updateLiveCheckLabel();
     } catch {
       $('#aiFeedbackText').textContent =
         'Accès caméra refusé. Utilisez le mode chronomètre sans capteur.';
@@ -465,22 +517,49 @@
     return dataUrl;
   }
 
-  async function handleAnalyzePosture() {
+  async function handleAnalyzePosture(isAutoLive = false) {
+    if (aiCheckInFlight || !activeExercise) return;
+    aiCheckInFlight = true;
     const box = $('#aiFeedbackBox');
     const variant = getUserVariant(activeExercise);
     box.classList.add('is-loading');
-    $('#aiFeedbackText').textContent = 'ANALYSE EN COURS…';
+    updateLiveCheckLabel();
 
-    const frame = captureEphemeralFrame();
-    const res = await window.CadenceAI.analyzePosture({
-      exerciseTitle: variant.title,
-      exerciseZone: activeExercise.zoneLabel,
-      instructions: variant.instructions,
-      imageBase64: frame
-    });
+    if (!isAutoLive) {
+      $('#aiFeedbackText').textContent = 'Analyse en cours…';
+    }
 
-    box.classList.remove('is-loading');
-    $('#aiFeedbackText').textContent = res.reply;
+    try {
+      const frame = captureEphemeralFrame();
+      const res = await window.CadenceAI.analyzePosture({
+        exerciseTitle: variant.title,
+        exerciseZone: activeExercise.zoneLabel,
+        instructions: variant.instructions,
+        imageBase64: frame,
+        liveCheck: isAutoLive === true
+      });
+
+      $('#aiFeedbackText').textContent = res.reply;
+      if (voiceEnabled && !exCompletedInSession) {
+        window.CadenceAI.speak(res.reply);
+      }
+    } finally {
+      box.classList.remove('is-loading');
+      aiCheckInFlight = false;
+      updateLiveCheckLabel();
+    }
+  }
+
+  function toggleVoice() {
+    voiceEnabled = !voiceEnabled;
+    const btn = $('#btnToggleVoice');
+    if (btn) {
+      btn.textContent = voiceEnabled ? 'Voix : ON' : 'Voix : OFF';
+      btn.setAttribute('aria-pressed', String(voiceEnabled));
+    }
+    if (!voiceEnabled) {
+      window.CadenceAI.stopSpeaking();
+    }
   }
 
   function esc(str) {
@@ -763,7 +842,8 @@
     $('#btnToggleSitTimer').addEventListener('click', toggleSitTimer);
     $('#btnToggleCamera').addEventListener('click', toggleCamera);
     $('#btnStartExercise').addEventListener('click', toggleExerciseTimer);
-    $('#btnAnalyzePosture').addEventListener('click', handleAnalyzePosture);
+    $('#btnAnalyzePosture').addEventListener('click', () => handleAnalyzePosture(false));
+    $('#btnToggleVoice').addEventListener('click', toggleVoice);
     $('#btnCompleteExercise').addEventListener('click', completeActiveExercise);
     $('#btnBackToPauses').addEventListener('click', () => switchView('view-today'));
     $('#btnNextExercise').addEventListener('click', selectNextExercise);

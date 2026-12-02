@@ -45,4 +45,6 @@ Application web responsive (PC et mobile, installable en PWA) conçue pour les p
    - `SUPABASE_URL` = votre Project URL Supabase
    - `SUPABASE_SERVICE_ROLE_KEY` = votre clé `service_role` Supabase
    - `NVIDIA_API_KEY` = votre clé `nvapi-...` *(optionnel)*
+   - `FISH_AUDIO_API_KEY` = votre clé API Fish Audio *(optionnel : voix neuronale en direct ; sans elle, la voix navigateur prend le relais)*
+   - `FISH_AUDIO_VOICE_ID` = ID d'un modèle vocal Fish Audio *(optionnel)*
 3. Cliquez sur **Deploy** : votre site est en ligne en `https://...`, avec les mêmes comptes partagés entre PC et téléphone.

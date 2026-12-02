@@ -172,6 +172,7 @@
             <div class="session-panel">
               <div class="session-nav-top">
                 <button type="button" class="btn btn-compact" id="btnBackToPauses">← Retour</button>
+                <button type="button" class="btn btn-compact" id="btnToggleVoice" aria-pressed="true">Voix : ON</button>
                 <button type="button" class="btn btn-compact" id="btnNextExercise">Autre exercice →</button>
               </div>
               <span class="meta-label" id="activeExZone">Dos et nuque · 2 min</span>
@@ -221,7 +222,10 @@
               </div>
 
               <div class="coach-bubble" id="aiFeedbackBox">
-                <span class="meta-label" style="margin-bottom: 0.3rem;">Conseil du coach</span>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">
+                  <span class="meta-label">Conseil du coach</span>
+                  <span class="meta-label tabular" id="liveCheckStatus">Vérif auto 5 s (caméra)</span>
+                </div>
                 <p id="aiFeedbackText">
                   Lancez le chronomètre à votre rythme ou demandez un conseil de posture.
                 </p>

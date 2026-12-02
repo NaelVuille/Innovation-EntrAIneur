@@ -22,6 +22,9 @@ $envVars = @{
   "NVIDIA_API_KEY"      = ""
   "NVIDIA_TEXT_MODEL"   = "meta/llama-3.3-70b-instruct"
   "NVIDIA_VISION_MODEL" = "meta/llama-3.2-11b-vision-instruct"
+  "FISH_AUDIO_API_KEY"  = ""
+  "FISH_AUDIO_VOICE_ID" = ""
+  "FISH_AUDIO_MODEL"    = "s2.1-pro"
   "PORT"                = "8080"
 }
 
@@ -488,6 +491,59 @@ try {
 
       Write-UsersStore $users
       Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $updatedUser) }
+      continue
+    }
+
+    # --- RELAIS VOIX FISH AUDIO ---
+    if ($path -eq "/api/tts" -and $req.HttpMethod -eq "POST") {
+      $fishKey = "$($envVars['FISH_AUDIO_API_KEY'])".Trim()
+      if ([string]::IsNullOrWhiteSpace($fishKey) -or $fishKey.Contains("METTRE_VOTRE_CLE")) {
+        Send-Json $res 503 @{ error = "FISH_AUDIO_API_KEY non configurée dans .env" }
+        continue
+      }
+
+      $payload = Read-RequestBody $req
+      $txt = "$($payload.text)".Trim()
+      if ([string]::IsNullOrWhiteSpace($txt)) {
+        Send-Json $res 400 @{ error = "Texte requis" }
+        continue
+      }
+      if ($txt.Length -gt 400) { $txt = $txt.Substring(0, 400) }
+
+      $fishObj = [ordered]@{ text = $txt; format = "mp3" }
+      $voiceId = "$($envVars['FISH_AUDIO_VOICE_ID'])".Trim()
+      if (-not [string]::IsNullOrWhiteSpace($voiceId)) {
+        $fishObj["reference_id"] = $voiceId
+      }
+      $fishModel = if ([string]::IsNullOrWhiteSpace($envVars["FISH_AUDIO_MODEL"])) { "s2.1-pro" } else { $envVars["FISH_AUDIO_MODEL"].Trim() }
+      $fishJsonBytes = [System.Text.Encoding]::UTF8.GetBytes(($fishObj | ConvertTo-Json -Compress))
+
+      try {
+        $webReq = [System.Net.HttpWebRequest]::Create("https://api.fish.audio/v1/tts")
+        $webReq.Method = "POST"
+        $webReq.ContentType = "application/json"
+        $webReq.Headers.Add("Authorization", "Bearer $fishKey")
+        $webReq.Headers.Add("model", $fishModel)
+        $webReq.ContentLength = $fishJsonBytes.Length
+        $reqStream = $webReq.GetRequestStream()
+        $reqStream.Write($fishJsonBytes, 0, $fishJsonBytes.Length)
+        $reqStream.Close()
+
+        $webRes = $webReq.GetResponse()
+        $respStream = $webRes.GetResponseStream()
+        $mem = New-Object System.IO.MemoryStream
+        $respStream.CopyTo($mem)
+        $audioBytes = $mem.ToArray()
+        $mem.Dispose(); $respStream.Dispose(); $webRes.Close()
+
+        $res.StatusCode = 200
+        $res.ContentType = "audio/mpeg"
+        $res.ContentLength64 = $audioBytes.Length
+        $res.OutputStream.Write($audioBytes, 0, $audioBytes.Length)
+        $res.OutputStream.Close()
+      } catch {
+        Send-Json $res 502 @{ error = $_.Exception.Message }
+      }
       continue
     }
 
