@@ -188,6 +188,9 @@
     if (viewId === 'view-coach' && exCompletedInSession) {
       selectNextExercise();
     }
+    if (viewId === 'view-social' && currentUser) {
+      core.fetchFriends(currentUser.email).then(renderFriendsView);
+    }
     $$('.view-panel').forEach((panel) => {
       panel.classList.toggle('is-active', panel.id === viewId);
     });
@@ -685,7 +688,7 @@
   }
 
   async function shareChallenge() {
-    const text = `Rejoins-moi sur EntrAIneur ! Ajoute mon e-mail (${currentUser.email}) dans Progrès pour comparer nos pauses posture (${currentUser.points} PTS).`;
+    const text = `Rejoins-moi sur EntrAIneur ! Ajoute mon e-mail (${currentUser.email}) dans Social pour comparer nos pauses posture (${currentUser.points} PTS).`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'Défi EntrAIneur', text, url: window.location.href });

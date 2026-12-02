@@ -98,6 +98,7 @@
             <button type="button" class="nav-link" data-nav-target="view-today" aria-selected="true">Pauses</button>
             <button type="button" class="nav-link" data-nav-target="view-coach" aria-selected="false">Séance</button>
             <button type="button" class="nav-link" data-nav-target="view-stats" aria-selected="false">Progrès</button>
+            <button type="button" class="nav-link" data-nav-target="view-social" aria-selected="false">Social</button>
             <button type="button" class="nav-link" data-nav-target="view-profile" aria-selected="false">Paramètres</button>
           </nav>
 
@@ -257,14 +258,24 @@
           </div>
 
           <div class="category-stats-grid" id="categoryStatsGrid"></div>
+        </div>
+      </main>
 
-          <div class="challenge-wrap">
+      <!-- VUE 04 : SOCIAL -->
+      <main class="view-panel" id="view-social">
+        <div class="wrap">
+          <div class="dashboard-intro" style="margin-bottom: 1.5rem;">
+            <span class="meta-label">Cercle privé</span>
+            <h1>Social &amp; amis</h1>
+            <p>
+              Ajoutez vos collègues ou amis par e-mail pour partager votre régularité sans exposer vos données aux inconnus.
+            </p>
+          </div>
+
+          <div class="challenge-wrap" style="margin-top: 0;">
             <div class="section-bar">
               <div>
-                <h3>Amis et classement</h3>
-                <p class="muted" style="font-size: 0.85rem; margin-top: 0.2rem;">
-                  Seules les personnes que vous connaissez et ajoutez apparaissent ici.
-                </p>
+                <h3>Classement entre amis</h3>
               </div>
               <button type="button" class="btn" id="btnShareChallenge" style="padding: 0.5rem 1rem;">
                 <span>Partager mon invitation</span>
@@ -318,6 +329,7 @@
         <button type="button" class="mobile-bar-btn" data-nav-target="view-today" aria-selected="true">Pauses</button>
         <button type="button" class="mobile-bar-btn" data-nav-target="view-coach" aria-selected="false">Séance</button>
         <button type="button" class="mobile-bar-btn" data-nav-target="view-stats" aria-selected="false">Progrès</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-social" aria-selected="false">Social</button>
         <button type="button" class="mobile-bar-btn" data-nav-target="view-profile" aria-selected="false">Profil</button>
       </nav>
 
