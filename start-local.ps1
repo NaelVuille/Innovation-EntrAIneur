@@ -1,0 +1,358 @@
+﻿<#
+  Serveur local zéro-dépendance pour Windows PowerShell.
+  Lit le fichier .env, stocke tous les utilisateurs dans data/users.json
+  avec mots de passe hachés (PBKDF2-HMAC-SHA1 + sel aléatoire),
+  sert l'application HTML/PWA sur http://localhost:8080
+  et relaie /api/coach vers l'API NVIDIA NIM.
+#>
+
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$envFile = Join-Path $root ".env"
+$dataDir = Join-Path $root "data"
+$usersFile = Join-Path $dataDir "users.json"
+
+if (-not (Test-Path $dataDir)) {
+  New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+}
+if (-not (Test-Path $usersFile)) {
+  [System.IO.File]::WriteAllText($usersFile, "{`n  `"users`": []`n}", [System.Text.Encoding]::UTF8)
+}
+
+$envVars = @{
+  "NVIDIA_API_KEY"      = ""
+  "NVIDIA_TEXT_MODEL"   = "meta/llama-3.3-70b-instruct"
+  "NVIDIA_VISION_MODEL" = "meta/llama-3.2-11b-vision-instruct"
+  "PORT"                = "8080"
+}
+
+if (Test-Path $envFile) {
+  Get-Content $envFile | ForEach-Object {
+    $line = $_.Trim()
+    if ($line -and -not $line.StartsWith("#") -and $line.Contains("=")) {
+      $parts = $line.Split("=", 2)
+      $envVars[$parts[0].Trim()] = $parts[1].Trim()
+    }
+  }
+}
+
+$port = $envVars["PORT"]
+$listener = New-Object System.Net.HttpListener
+$listener.Prefixes.Add("http://localhost:$port/")
+$listener.Start()
+
+Write-Host ""
+Write-Host "  ENTR-AI-NEUR // SERVEUR LOCAL" -ForegroundColor White
+Write-Host "  URL : http://localhost:$port/" -ForegroundColor Green
+Write-Host "  Fichier utilisateurs : $usersFile" -ForegroundColor Cyan
+$hasKey = $envVars["NVIDIA_API_KEY"].StartsWith("nvapi-") -and -not $envVars["NVIDIA_API_KEY"].Contains("METTRE_VOTRE_CLE")
+Write-Host ("  Cle .env NVIDIA : " + ($(if ($hasKey) { "CHARGEE" } else { "NON CONFIGUREE (mode local actif)" }))) -ForegroundColor Yellow
+Write-Host "  Appuyez sur Ctrl+C pour arreter."
+Write-Host ""
+
+$mimeTypes = @{
+  ".html"        = "text/html; charset=utf-8"
+  ".css"         = "text/css; charset=utf-8"
+  ".js"          = "application/javascript; charset=utf-8"
+  ".json"        = "application/json; charset=utf-8"
+  ".webmanifest" = "application/manifest+json; charset=utf-8"
+  ".png"         = "image/png"
+  ".svg"         = "image/svg+xml"
+  ".ico"         = "image/x-icon"
+}
+
+function Send-Json($response, $statusCode, $obj) {
+  $json = $obj | ConvertTo-Json -Depth 10 -Compress
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+  $response.StatusCode = $statusCode
+  $response.ContentType = "application/json; charset=utf-8"
+  $response.ContentLength64 = $bytes.Length
+  $response.OutputStream.Write($bytes, 0, $bytes.Length)
+  $response.OutputStream.Close()
+}
+
+function Read-RequestBody($request) {
+  $reader = New-Object System.IO.StreamReader($request.InputStream, [System.Text.Encoding]::UTF8)
+  $text = $reader.ReadToEnd()
+  $reader.Close()
+  if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+  return ($text | ConvertFrom-Json)
+}
+
+function New-PasswordHash($password) {
+  $saltBytes = New-Object byte[] 16
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng.GetBytes($saltBytes)
+  $rng.Dispose()
+
+  $pbkdf2 = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($password, $saltBytes, 10000)
+  $hashBytes = $pbkdf2.GetBytes(32)
+  $pbkdf2.Dispose()
+
+  return @{
+    salt = [Convert]::ToBase64String($saltBytes)
+    hash = [Convert]::ToBase64String($hashBytes)
+  }
+}
+
+function Test-PasswordHash($password, $saltB64, $expectedHashB64) {
+  try {
+    $saltBytes = [Convert]::FromBase64String($saltB64)
+    $expectedBytes = [Convert]::FromBase64String($expectedHashB64)
+    $pbkdf2 = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($password, $saltBytes, 10000)
+    $actualBytes = $pbkdf2.GetBytes(32)
+    $pbkdf2.Dispose()
+
+    if ($actualBytes.Length -ne $expectedBytes.Length) { return $false }
+    $diff = 0
+    for ($i = 0; $i -lt $actualBytes.Length; $i++) {
+      $diff = $diff -bor ($actualBytes[$i] -bxor $expectedBytes[$i])
+    }
+    return ($diff -eq 0)
+  } catch {
+    return $false
+  }
+}
+
+function Read-UsersStore {
+  $raw = [System.IO.File]::ReadAllText($usersFile, [System.Text.Encoding]::UTF8)
+  if ([string]::IsNullOrWhiteSpace($raw)) { return @() }
+  $parsed = $raw | ConvertFrom-Json
+  if ($null -eq $parsed.users) { return @() }
+  return @($parsed.users)
+}
+
+function Write-UsersStore($usersArray) {
+  $wrapper = [ordered]@{ users = @($usersArray) }
+  $json = $wrapper | ConvertTo-Json -Depth 10
+  [System.IO.File]::WriteAllText($usersFile, $json, [System.Text.Encoding]::UTF8)
+}
+
+function To-PublicUser($u) {
+  $catPts = if ($u.categoryPoints) { $u.categoryPoints } else { @{ dos = 0; yeux = 0; jambes = 0; global = 0 } }
+  $catMin = if ($u.categoryMinutes) { $u.categoryMinutes } else { @{ dos = 0; yeux = 0; jambes = 0; global = 0 } }
+  $catThr = if ($u.categoryThresholds) { $u.categoryThresholds } else { @{ dos = 60; yeux = 60; jambes = 60; global = 60 } }
+
+  return [ordered]@{
+    name                = $u.name
+    email               = $u.email
+    assessmentCompleted = [bool]$u.assessmentCompleted
+    assessmentAnswers   = $u.assessmentAnswers
+    physicalLevel       = $u.physicalLevel
+    points              = [int]$u.points
+    breaks              = [int]$u.breaks
+    minutes             = [int]$u.minutes
+    categoryPoints      = $catPts
+    categoryMinutes     = $catMin
+    categoryThresholds  = $catThr
+    zone                = if ($u.zone) { $u.zone } else { "dos" }
+    lastActiveDate      = $u.lastActiveDate
+    completedTodayIds   = @($u.completedTodayIds)
+  }
+}
+
+try {
+  while ($listener.IsListening) {
+    $context = $listener.GetContext()
+    $req = $context.Request
+    $res = $context.Response
+    $path = $req.Url.AbsolutePath
+
+    if ($path -eq "/api/health") {
+      Send-Json $res 200 @{
+        ok = $true
+        configured = $hasKey
+        textModel = $envVars["NVIDIA_TEXT_MODEL"]
+      }
+      continue
+    }
+
+    # --- GESTION UTILISATEURS DANS data/users.json ---
+    if ($path -eq "/api/users" -and $req.HttpMethod -eq "GET") {
+      $users = Read-UsersStore
+      $emailParam = $req.QueryString["email"]
+      if ($emailParam) {
+        $target = $emailParam.Trim().ToLower()
+        $found = $users | Where-Object { $_.email -eq $target } | Select-Object -First 1
+        if (-not $found) {
+          Send-Json $res 404 @{ error = "Utilisateur introuvable" }
+        } else {
+          Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $found) }
+        }
+      } else {
+        $publicList = @($users | ForEach-Object { To-PublicUser $_ })
+        Send-Json $res 200 @{ ok = $true; users = $publicList }
+      }
+      continue
+    }
+
+    if ($path -eq "/api/users/register" -and $req.HttpMethod -eq "POST") {
+      $payload = Read-RequestBody $req
+      $email = "$($payload.email)".Trim().ToLower()
+      $password = "$($payload.password)"
+      $name = "$($payload.name)".Trim()
+      if ([string]::IsNullOrWhiteSpace($name)) { $name = "Utilisateur" }
+
+      if ([string]::IsNullOrWhiteSpace($email) -or $password.Length -lt 4) {
+        Send-Json $res 400 @{ error = "E-mail ou mot de passe invalide." }
+        continue
+      }
+
+      $users = @(Read-UsersStore)
+      $exists = $users | Where-Object { $_.email -eq $email } | Select-Object -First 1
+      if ($exists) {
+        Send-Json $res 409 @{ error = "Un compte existe déjà avec cet e-mail. Connectez-vous." }
+        continue
+      }
+
+      $hashed = New-PasswordHash $password
+      $newUser = [ordered]@{
+        name                = $name
+        email               = $email
+        passwordHash        = $hashed.hash
+        passwordSalt        = $hashed.salt
+        assessmentCompleted = $false
+        assessmentAnswers   = $null
+        physicalLevel       = $null
+        points              = 0
+        breaks              = 0
+        minutes             = 0
+        categoryPoints      = @{ dos = 0; yeux = 0; jambes = 0; global = 0 }
+        categoryMinutes     = @{ dos = 0; yeux = 0; jambes = 0; global = 0 }
+        categoryThresholds  = @{ dos = 60; yeux = 60; jambes = 60; global = 60 }
+        zone                = "dos"
+        lastActiveDate      = (Get-Date -Format "yyyy-MM-dd")
+        completedTodayIds   = @()
+      }
+      $users += $newUser
+      Write-UsersStore $users
+      Send-Json $res 201 @{ ok = $true; user = (To-PublicUser $newUser) }
+      continue
+    }
+
+    if ($path -eq "/api/users/login" -and $req.HttpMethod -eq "POST") {
+      $payload = Read-RequestBody $req
+      $email = "$($payload.email)".Trim().ToLower()
+      $password = "$($payload.password)"
+      $users = @(Read-UsersStore)
+      $found = $users | Where-Object { $_.email -eq $email } | Select-Object -First 1
+
+      $valid = $false
+      if ($found) {
+        if ($found.passwordHash -and $found.passwordSalt) {
+          $valid = Test-PasswordHash $password $found.passwordSalt $found.passwordHash
+        } elseif ($found.password -and $found.password -eq $password) {
+          $valid = $true
+        }
+      }
+
+      if (-not $valid) {
+        Send-Json $res 401 @{ error = "E-mail ou mot de passe incorrect." }
+        continue
+      }
+
+      Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $found) }
+      continue
+    }
+
+    if ($path -eq "/api/users" -and $req.HttpMethod -eq "PUT") {
+      $payload = Read-RequestBody $req
+      $email = "$($payload.email)".Trim().ToLower()
+      $users = @(Read-UsersStore)
+      $updatedUser = $null
+
+      for ($i = 0; $i -lt $users.Count; $i++) {
+        if ($users[$i].email -eq $email) {
+          $u = $users[$i]
+          if ($null -ne $payload.name) { $u.name = "$($payload.name)" }
+          if ($null -ne $payload.assessmentCompleted) { $u.assessmentCompleted = [bool]$payload.assessmentCompleted }
+          if ($null -ne $payload.assessmentAnswers) { $u.assessmentAnswers = $payload.assessmentAnswers }
+          if ($null -ne $payload.physicalLevel) { $u.physicalLevel = "$($payload.physicalLevel)" }
+          if ($null -ne $payload.points) { $u.points = [int]$payload.points }
+          if ($null -ne $payload.breaks) { $u.breaks = [int]$payload.breaks }
+          if ($null -ne $payload.minutes) { $u.minutes = [int]$payload.minutes }
+          if ($null -ne $payload.categoryPoints) { $u | Add-Member -NotePropertyName categoryPoints -NotePropertyValue $payload.categoryPoints -Force }
+          if ($null -ne $payload.categoryMinutes) { $u | Add-Member -NotePropertyName categoryMinutes -NotePropertyValue $payload.categoryMinutes -Force }
+          if ($null -ne $payload.categoryThresholds) { $u | Add-Member -NotePropertyName categoryThresholds -NotePropertyValue $payload.categoryThresholds -Force }
+          if ($null -ne $payload.zone) { $u.zone = "$($payload.zone)" }
+          if ($null -ne $payload.lastActiveDate) { $u.lastActiveDate = "$($payload.lastActiveDate)" }
+          if ($null -ne $payload.completedTodayIds) { $u.completedTodayIds = @($payload.completedTodayIds) }
+          $users[$i] = $u
+          $updatedUser = $u
+          break
+        }
+      }
+
+      if (-not $updatedUser) {
+        Send-Json $res 404 @{ error = "Utilisateur introuvable" }
+        continue
+      }
+
+      Write-UsersStore $users
+      Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $updatedUser) }
+      continue
+    }
+
+    # --- RELAIS IA NVIDIA ---
+    if ($path -eq "/api/coach" -and $req.HttpMethod -eq "POST") {
+      if (-not $hasKey) {
+        Send-Json $res 503 @{ error = "NVIDIA_API_KEY absente ou placeholder dans .env" }
+        continue
+      }
+
+      $payload = Read-RequestBody $req
+      $hasImage = $null -ne $payload.imageBase64 -and "$($payload.imageBase64)".Length -gt 20
+      $model = if ($hasImage) { $envVars["NVIDIA_VISION_MODEL"] } else { $envVars["NVIDIA_TEXT_MODEL"] }
+
+      $userContent = if ($hasImage) {
+        @(
+          @{ type = "text"; text = "$($payload.prompt)" },
+          @{ type = "image_url"; image_url = @{ url = "$($payload.imageBase64)" } }
+        )
+      } else {
+        "$($payload.prompt)"
+      }
+
+      $nimBody = @{
+        model = $model
+        messages = @(
+          @{ role = "system"; content = "$($payload.systemPrompt)" },
+          @{ role = "user"; content = $userContent }
+        )
+        max_tokens = 240
+        temperature = 0.4
+      } | ConvertTo-Json -Depth 10
+
+      try {
+        $nimRes = Invoke-RestMethod -Uri "https://integrate.api.nvidia.com/v1/chat/completions" `
+          -Method Post `
+          -Headers @{ "Authorization" = "Bearer $($envVars['NVIDIA_API_KEY'])"; "Content-Type" = "application/json" } `
+          -Body ([System.Text.Encoding]::UTF8.GetBytes($nimBody))
+        $reply = $nimRes.choices[0].message.content.Trim()
+        Send-Json $res 200 @{ reply = $reply; model = $model }
+      } catch {
+        Send-Json $res 502 @{ error = $_.Exception.Message }
+      }
+      continue
+    }
+
+    # --- FICHIERS STATIQUES ---
+    $relPath = if ($path -eq "/") { "index.html" } else { $path.TrimStart("/").Replace("/", "\") }
+    $fullPath = [System.IO.Path]::GetFullPath((Join-Path $root $relPath))
+
+    if (-not $fullPath.StartsWith($root) -or -not (Test-Path $fullPath -PathType Leaf)) {
+      $res.StatusCode = 404
+      $res.OutputStream.Close()
+      continue
+    }
+
+    $ext = [System.IO.Path]::GetExtension($fullPath).ToLower()
+    $res.ContentType = if ($mimeTypes.ContainsKey($ext)) { $mimeTypes[$ext] } else { "application/octet-stream" }
+    $fileBytes = [System.IO.File]::ReadAllBytes($fullPath)
+    $res.StatusCode = 200
+    $res.ContentLength64 = $fileBytes.Length
+    $res.OutputStream.Write($fileBytes, 0, $fileBytes.Length)
+    $res.OutputStream.Close()
+  }
+} finally {
+  $listener.Stop()
+}

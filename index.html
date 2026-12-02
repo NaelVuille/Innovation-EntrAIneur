@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EntrAIneur — Pauses actives au bureau</title>
+  <meta name="description" content="Micro-pauses actives adaptées à votre condition physique contre les douleurs de dos, fatigue visuelle et jambes lourdes." />
+  <meta name="theme-color" content="#F7F7F2" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="EntrAIneur" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+
+    <!-- ================================================================
+         ACCUEIL COMPTE
+         ================================================================ -->
+    <section class="auth-page" id="authScreen" hidden>
+      <div class="auth-topbar">
+        <div class="header-brand">
+          <span class="status-led" aria-hidden="true"></span>
+          <span>Entr<span class="brand-ai">AI</span>neur</span>
+        </div>
+      </div>
+
+      <div class="auth-layout">
+        <div class="auth-intro-cell">
+          <span class="meta-label">Bien-être au bureau</span>
+          <h1>Des pauses de 2 minutes adaptées à votre forme.</h1>
+          <p>
+            Créez votre compte pour renseigner votre condition physique et obtenir des exercices sur mesure contre les douleurs de dos, la fatigue des yeux et les jambes lourdes.
+          </p>
+        </div>
+
+        <div class="auth-form-cell">
+          <div class="auth-tabs" role="tablist">
+            <button type="button" class="auth-tab" id="btnModeRegister" aria-selected="true">Créer un compte</button>
+            <button type="button" class="auth-tab" id="btnModeLogin" aria-selected="false">Se connecter</button>
+          </div>
+
+          <form id="authForm" class="form-stack">
+            <div id="registerNameField">
+              <label for="authName" class="field-label">Prénom</label>
+              <input type="text" id="authName" class="field-control" placeholder="Ex : Esteban" autocomplete="given-name" />
+            </div>
+
+            <div>
+              <label for="authEmail" class="field-label">Adresse e-mail</label>
+              <input type="email" id="authEmail" class="field-control" required placeholder="esteban@exemple.com" autocomplete="email" />
+            </div>
+
+            <div>
+              <label for="authPassword" class="field-label">Mot de passe</label>
+              <input type="password" id="authPassword" class="field-control" required minlength="4" placeholder="4 caractères minimum" autocomplete="current-password" />
+            </div>
+
+            <p class="form-error" id="authError" hidden></p>
+
+            <button type="submit" class="btn btn-primary" id="btnAuthSubmit">
+              <span id="btnAuthSubmitText">Créer mon compte</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         APPLICATION PRINCIPALE
+         ================================================================ -->
+    <div id="mainAppContainer" hidden>
+
+      <header class="site-header">
+        <div class="site-header-inner">
+          <div class="header-brand">
+            <span class="status-led" aria-hidden="true"></span>
+            <span>Entr<span class="brand-ai">AI</span>neur</span>
+          </div>
+
+          <nav class="desktop-nav" aria-label="Navigation principale">
+            <button type="button" class="nav-link" data-nav-target="view-today" aria-selected="true">Pauses</button>
+            <button type="button" class="nav-link" data-nav-target="view-coach" aria-selected="false">Séance</button>
+            <button type="button" class="nav-link" data-nav-target="view-stats" aria-selected="false">Progrès</button>
+            <button type="button" class="nav-link" data-nav-target="view-profile" aria-selected="false">Paramètres</button>
+          </nav>
+
+          <div class="header-status" id="headerProfileBadge">Modéré</div>
+        </div>
+      </header>
+
+      <!-- VUE 01 : PAUSES -->
+      <main class="view-panel is-active" id="view-today">
+        <div class="wrap">
+          <div class="dashboard-layout">
+
+            <div class="dashboard-intro">
+              <span class="meta-label" id="todayDateLabel">Aujourd'hui</span>
+              <h1>Bonjour <span id="heroUserName">Esteban</span></h1>
+              <p id="heroConditionSummary">
+                Condition modérée · Exercices progressifs à côté du bureau.
+              </p>
+            </div>
+
+            <aside class="hardware-timer-cell" aria-label="Rappel de pause">
+              <div class="hardware-clock-head">
+                <span class="meta-label">Prochaine pause</span>
+                <span class="meta-label" id="sitTimerStatus">Toutes les 45 min</span>
+              </div>
+
+              <div class="digital-readout" id="sitTimerDisplay">45:00</div>
+
+              <div class="hardware-gauge" aria-hidden="true">
+                <div class="hardware-gauge-fill" id="sitGaugeFill"></div>
+              </div>
+
+              <button type="button" class="btn btn-primary" id="btnToggleSitTimer">
+                <span>Activer le rappel</span>
+              </button>
+            </aside>
+
+            <div class="dashboard-exercises-col">
+              <div class="filter-bar" id="zoneSelector" role="radiogroup" aria-label="Zone ciblée">
+                <label class="zone-tab">
+                  <input type="radio" name="zone" value="dos" checked />
+                  <span>Dos et nuque</span>
+                </label>
+                <label class="zone-tab">
+                  <input type="radio" name="zone" value="yeux" />
+                  <span>Yeux fatigués</span>
+                </label>
+                <label class="zone-tab">
+                  <input type="radio" name="zone" value="jambes" />
+                  <span>Jambes lourdes</span>
+                </label>
+                <label class="zone-tab">
+                  <input type="radio" name="zone" value="global" />
+                  <span>Tout relâcher</span>
+                </label>
+              </div>
+
+              <div id="todayUpgradeBanner" class="upgrade-banner" hidden></div>
+
+              <div class="exercise-grid" id="exerciseList"></div>
+            </div>
+
+          </div>
+        </div>
+      </main>
+
+      <!-- VUE 02 : SÉANCE -->
+      <main class="view-panel" id="view-coach">
+        <div class="wrap">
+          <section class="session-layout">
+            <div class="session-panel">
+              <div class="session-nav-top">
+                <button type="button" class="btn btn-compact" id="btnBackToPauses">← Retour</button>
+                <button type="button" class="btn btn-compact" id="btnNextExercise">Autre exercice →</button>
+              </div>
+              <span class="meta-label" id="activeExZone">Dos et nuque · 2 min</span>
+              <h2 id="activeExTitle" style="margin-top: 0.45rem;">Ouverture thoracique debout</h2>
+              <p id="activeExInstructions" class="muted" style="margin-top: 0.75rem;">
+                Consignes adaptées à votre profil.
+              </p>
+
+              <div class="session-clock-wrap">
+                <span class="meta-label" style="margin-bottom: 0.35rem;">Temps restant</span>
+                <div class="digital-readout" id="exTimerDisplay">02:00</div>
+                <div class="hardware-gauge" style="margin-top: 0.85rem;">
+                  <div class="hardware-gauge-fill" id="exGaugeFill"></div>
+                </div>
+              </div>
+
+              <div class="session-actions">
+                <button type="button" class="btn btn-primary" id="btnStartExercise">
+                  <span id="btnStartExText">Démarrer</span>
+                </button>
+                <button type="button" class="btn" id="btnCompleteExercise">
+                  <span>J'ai terminé</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="camera-panel">
+              <div class="camera-box" id="cameraViewport" data-camera-state="off">
+                <video id="coachVideo" autoplay playsinline muted></video>
+                <canvas id="coachCanvas" hidden></canvas>
+
+                <div class="camera-off-note" id="cameraOffPlaceholder">
+                  <h3>Caméra désactivée</h3>
+                  <p>
+                    Activez la caméra uniquement si vous souhaitez une vérification instantanée de votre posture. Aucune vidéo n'est enregistrée.
+                  </p>
+                </div>
+              </div>
+
+              <div class="camera-controls">
+                <button type="button" class="btn" id="btnToggleCamera">
+                  <span id="btnCameraText">Activer la caméra</span>
+                </button>
+                <button type="button" class="btn btn-ink" id="btnAnalyzePosture">
+                  <span>Vérifier posture</span>
+                </button>
+              </div>
+
+              <div class="coach-bubble" id="aiFeedbackBox">
+                <span class="meta-label" style="margin-bottom: 0.3rem;">Conseil du coach</span>
+                <p id="aiFeedbackText">
+                  Lancez le chronomètre à votre rythme ou demandez un conseil de posture.
+                </p>
+              </div>
+
+              <div id="coachUpgradeBanner" class="upgrade-banner" hidden></div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- VUE 03 : PROGRÈS -->
+      <main class="view-panel" id="view-stats">
+        <div class="wrap">
+          <div class="stats-cards">
+            <div class="stat-card is-highlight">
+              <span class="meta-label">Points cumulés</span>
+              <span class="stat-val" id="statPoints">0</span>
+              <div class="meter-track">
+                <div class="meter-fill" id="levelProgressBar"></div>
+              </div>
+              <span class="meta-label" id="levelBadge" style="margin-top: 0.55rem;">Niveau 1</span>
+            </div>
+
+            <div class="stat-card">
+              <span class="meta-label">Pauses validées</span>
+              <span class="stat-val" id="statBreaks">0</span>
+            </div>
+
+            <div class="stat-card">
+              <span class="meta-label">Minutes actives</span>
+              <span class="stat-val" id="statMinutes">0</span>
+            </div>
+          </div>
+
+          <div class="category-stats-grid" id="categoryStatsGrid"></div>
+
+          <div class="challenge-wrap">
+            <div class="section-bar">
+              <h3>Défi entre collègues</h3>
+              <button type="button" class="btn btn-primary" id="btnShareChallenge" style="padding: 0.5rem 1rem;">
+                <span>Inviter un collègue</span>
+              </button>
+            </div>
+            <div id="leaderboardList"></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- VUE 04 : PARAMÈTRES -->
+      <main class="view-panel" id="view-profile">
+        <div class="wrap">
+          <section class="settings-layout">
+            <div class="settings-summary-cell">
+              <span class="meta-label" id="profileAccountMeta">Compte actif</span>
+              <h2 id="profileLevelTitle" style="margin-top: 0.45rem;">Condition modérée</h2>
+              <p id="profileLevelDesc" class="muted" style="margin-top: 0.5rem;"></p>
+
+              <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
+                <button type="button" class="btn" id="btnLogout" style="width: 100%;">
+                  <span>Se déconnecter</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-form-cell">
+              <h2>Nouvelle estimation physique</h2>
+              <p class="muted" style="margin-top: 0.35rem; margin-bottom: 1.5rem;">
+                Modifiez ces réponses pour réadapter automatiquement la difficulté des exercices.
+              </p>
+              <form id="settingsAssessmentForm" class="assessment-stack"></form>
+              <p class="save-toast" id="settingsSaveConfirm" hidden>
+                Profil mis à jour : vos exercices ont été réadaptés.
+              </p>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- BARRE MOBILE -->
+      <nav class="mobile-bar" aria-label="Navigation mobile">
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-today" aria-selected="true">Pauses</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-coach" aria-selected="false">Séance</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-stats" aria-selected="false">Progrès</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-profile" aria-selected="false">Profil</button>
+      </nav>
+
+    </div>
+
+  </div>
+
+  <script src="./js/profile-core.js"></script>
+  <script src="./js/exercises-data.js"></script>
+  <script src="./js/nvidia-ai.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

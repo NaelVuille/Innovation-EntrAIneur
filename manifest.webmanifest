@@ -1,0 +1,40 @@
+{
+  "name": "EntrAIneur — Pauses actives au bureau",
+  "short_name": "EntrAIneur",
+  "description": "Micro-pauses actives adaptées à votre condition physique contre les douleurs de dos, fatigue visuelle et jambes lourdes.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7F7F2",
+  "theme_color": "#F7F7F2",
+  "lang": "fr",
+  "categories": ["health", "fitness", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pause posture",
+      "short_name": "Pause",
+      "url": "./index.html"
+    }
+  ]
+}

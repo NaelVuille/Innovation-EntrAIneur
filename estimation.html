@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EntrAIneur — Estimation physique</title>
+  <meta name="theme-color" content="#F7F7F2" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <section class="auth-page">
+      <div class="auth-topbar">
+        <div class="header-brand">
+          <span class="status-led" aria-hidden="true"></span>
+          <span>Entr<span class="brand-ai">AI</span>neur</span>
+        </div>
+        <button type="button" class="btn" id="btnSwitchAccount" style="padding: 0.45rem 0.9rem; font-size: 0.82rem;">
+          Changer de compte
+        </button>
+      </div>
+
+      <div class="estimation-shell">
+        <div class="estimation-head">
+          <span class="meta-label" id="estimationHeaderMeta">Première configuration</span>
+          <h1>
+            <span id="estimationUserName">...</span>, estimons votre forme physique.
+          </h1>
+          <p class="muted" style="margin-top: 0.45rem;">
+            Ces 7 questions détaillées permettent de calibrer précisément votre condition physique et la difficulté des exercices. Modifiable ensuite dans Paramètres.
+          </p>
+        </div>
+
+        <form id="estimationPageForm" class="assessment-stack"></form>
+      </div>
+    </section>
+  </div>
+
+  <script src="./js/profile-core.js"></script>
+  <script src="./js/estimation.js"></script>
+</body>
+</html>
