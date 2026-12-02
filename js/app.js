@@ -151,6 +151,7 @@
     const today = new Date().toISOString().slice(0, 10);
     if (currentUser.lastActiveDate !== today) {
       currentUser.completedTodayIds = [];
+      currentUser.completedTodayCounts = {};
       currentUser.lastActiveDate = today;
       core.persistUser(currentUser);
     }
@@ -357,7 +358,10 @@
     $('#exerciseList').innerHTML = ordered
       .map((ex) => {
         const variant = getUserVariant(ex);
-        const done = currentUser.completedTodayIds.includes(ex.id);
+        const count = Number(
+          currentUser.completedTodayCounts?.[ex.id] ??
+          (currentUser.completedTodayIds.includes(ex.id) ? 1 : 0)
+        );
         return `
           <article class="exercise-row js-launch-ex" data-ex-id="${ex.id}" role="button" tabindex="0">
             <div>
@@ -365,7 +369,7 @@
                 <span class="ex-duration tabular">${ex.zoneLabel} · ${variant.durationLabel}</span>
                 <div style="display:flex; gap: 0.4rem; align-items:center;">
                   <span class="badge-level">${profile.difficultyTag}</span>
-                  ${done ? '<span class="badge-done">Fait</span>' : ''}
+                  ${count > 0 ? `<span class="badge-done">Réalisé ${count} fois</span>` : ''}
                 </div>
               </div>
               <div class="ex-title">${variant.title}</div>
@@ -373,7 +377,7 @@
             </div>
             <div class="ex-bottom-row">
               <span class="muted tabular">+${variant.points} pts</span>
-              <span class="ex-action-btn">${done ? 'Refaire' : 'Commencer'}</span>
+              <span class="ex-action-btn">${count > 0 ? 'Refaire' : 'Commencer'}</span>
             </div>
           </article>
         `;

@@ -108,6 +108,7 @@ export function defaultProfile(name, email) {
     autoCamera: false,
     lastActiveDate: new Date().toISOString().slice(0, 10),
     completedTodayIds: [],
+    completedTodayCounts: {},
     friends: [],
     friendRequestsSent: [],
     friendRequestsReceived: []

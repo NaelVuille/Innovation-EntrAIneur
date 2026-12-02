@@ -23,7 +23,8 @@ function normalizeDailyProgress(profile) {
     return {
       ...profile,
       lastActiveDate: today,
-      completedTodayIds: []
+      completedTodayIds: [],
+      completedTodayCounts: {}
     };
   }
   return profile;
@@ -95,6 +96,11 @@ export default async function handler(req, res) {
 
         const completedIds = Array.isArray(raw.completedTodayIds) ? [...raw.completedTodayIds] : [];
         const alreadyCompleted = completedIds.includes(exId);
+        const prevCounts = raw.completedTodayCounts && typeof raw.completedTodayCounts === 'object' ? { ...raw.completedTodayCounts } : {};
+        const prevCount = Number(prevCounts[exId] ?? (alreadyCompleted ? 1 : 0));
+        prevCounts[exId] = prevCount + 1;
+        raw.completedTodayCounts = prevCounts;
+
         let pointsAdded = 0;
 
         if (!alreadyCompleted) {

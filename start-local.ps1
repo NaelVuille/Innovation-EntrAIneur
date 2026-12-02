@@ -138,6 +138,8 @@ function To-PublicUser($u) {
   $sentList = if ($u.friendRequestsSent) { @($u.friendRequestsSent) } else { @() }
   $recvList = if ($u.friendRequestsReceived) { @($u.friendRequestsReceived) } else { @() }
 
+  $countsObj = if ($u.completedTodayCounts) { $u.completedTodayCounts } else { @{} }
+
   return [ordered]@{
     name                   = $u.name
     email                  = $u.email
@@ -154,6 +156,7 @@ function To-PublicUser($u) {
     autoCamera             = [bool]$u.autoCamera
     lastActiveDate         = $u.lastActiveDate
     completedTodayIds      = @($u.completedTodayIds)
+    completedTodayCounts   = $countsObj
     friends                = $friendsList
     friendRequestsSent     = $sentList
     friendRequestsReceived = $recvList
@@ -197,6 +200,7 @@ function Normalize-DailyProgress($u) {
   if ($u.lastActiveDate -ne $today) {
     $u | Add-Member -NotePropertyName lastActiveDate -NotePropertyValue $today -Force
     $u | Add-Member -NotePropertyName completedTodayIds -NotePropertyValue @() -Force
+    $u | Add-Member -NotePropertyName completedTodayCounts -NotePropertyValue ([pscustomobject]@{}) -Force
     $changed = $true
   }
   return $changed
@@ -602,6 +606,11 @@ try {
 
         $doneIds = @($u.completedTodayIds)
         $already = $doneIds -contains $exId
+        if (-not $u.completedTodayCounts) {
+          $u | Add-Member -NotePropertyName completedTodayCounts -NotePropertyValue ([pscustomobject]@{}) -Force
+        }
+        $prevCnt = if ($null -ne $u.completedTodayCounts.$exId) { [int]$u.completedTodayCounts.$exId } elseif ($already) { 1 } else { 0 }
+        $u.completedTodayCounts | Add-Member -NotePropertyName $exId -NotePropertyValue ($prevCnt + 1) -Force
         $pointsAdded = 0
 
         if (-not $already) {

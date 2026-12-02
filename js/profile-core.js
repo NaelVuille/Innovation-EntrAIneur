@@ -238,7 +238,8 @@ window.CadenceCore = (() => {
         zone: 'dos',
         autoCamera: false,
         lastActiveDate: new Date().toISOString().slice(0, 10),
-        completedTodayIds: []
+        completedTodayIds: [],
+        completedTodayCounts: {},
       };
       accounts[cleanEmail] = user;
       saveFallbackAccounts(accounts);
@@ -376,7 +377,10 @@ window.CadenceCore = (() => {
         return { ok: false, error: 'Faites au moins 75% de l’exercice avant de valider.' };
       }
       u.completedTodayIds = Array.isArray(u.completedTodayIds) ? u.completedTodayIds : [];
+      u.completedTodayCounts = u.completedTodayCounts && typeof u.completedTodayCounts === 'object' ? u.completedTodayCounts : {};
       const already = u.completedTodayIds.includes(exerciseId);
+      const prevCnt = Number(u.completedTodayCounts[exerciseId] ?? (already ? 1 : 0));
+      u.completedTodayCounts[exerciseId] = prevCnt + 1;
       let pointsAdded = 0;
       if (!already && fallbackVariant) {
         const mins = Math.max(1, Math.round(dur / 60));
