@@ -8,10 +8,12 @@
   let authMode = 'register';
   let currentUser = null;
 
+  const TIMER_STORAGE_PREFIX = 'cadence_timers_v1_';
   const SIT_TOTAL_SEC = 45 * 60;
   let sitInterval = null;
   let sitRemainingSec = SIT_TOTAL_SEC;
   let sitRunning = false;
+  let sitEndAt = null;
 
   let activeExercise = null;
   let exInterval = null;
@@ -19,7 +21,10 @@
   let exTotalSec = 120;
   let exElapsedSec = 0;
   let exRunning = false;
+  let exEndAt = null;
   let exCompletedInSession = false;
+  let activeViewId = 'view-today';
+  let timersReady = false;
   let aiCheckInFlight = false;
   let voiceEnabled = true;
 
@@ -109,6 +114,36 @@
     $('#mainAppContainer').hidden = true;
   }
 
+  function getTimerStorageKey() {
+    return currentUser?.email ? `${TIMER_STORAGE_PREFIX}${currentUser.email}` : null;
+  }
+
+  function saveTimerState() {
+    if (!timersReady) return;
+    const key = getTimerStorageKey();
+    if (!key) return;
+    try {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          activeViewId,
+          sitRunning,
+          sitRemainingSec,
+          sitEndAt,
+          exId: activeExercise ? activeExercise.id : null,
+          exRunning,
+          exRemainingSec,
+          exTotalSec,
+          exElapsedSec,
+          exCompletedInSession,
+          exEndAt
+        })
+      );
+    } catch {
+      // Stockage indisponible
+    }
+  }
+
   function enterMainApp() {
     $('#authScreen').hidden = true;
     $('#mainAppContainer').hidden = false;
@@ -120,8 +155,15 @@
       core.persistUser(currentUser);
     }
 
+    timersReady = false;
     syncUserInterface();
-    switchView('view-today');
+    const restored = restoreTimerState();
+    timersReady = true;
+    if (!restored) {
+      switchView('view-today');
+    } else {
+      saveTimerState();
+    }
   }
 
   async function handleAuthSubmit(e) {
@@ -164,7 +206,12 @@
     clearInterval(sitInterval);
     clearInterval(exInterval);
     sitRunning = false;
+    sitEndAt = null;
+    sitRemainingSec = SIT_TOTAL_SEC;
     exRunning = false;
+    exEndAt = null;
+    timersReady = false;
+    activeViewId = 'view-today';
     stopCamera();
     core.clearSession();
     currentUser = null;
@@ -182,6 +229,7 @@
   }
 
   function switchView(viewId) {
+    activeViewId = viewId;
     if (viewId === 'view-coach') {
       if (exCompletedInSession) {
         selectNextExercise();
@@ -199,6 +247,7 @@
     $$('[data-nav-target]').forEach((btn) => {
       btn.setAttribute('aria-selected', String(btn.dataset.navTarget === viewId));
     });
+    saveTimerState();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -251,11 +300,37 @@
       `Fin des 45 min — Exercice recommandé selon votre état physique (${profile.title} · priorité ${zoneLabel}) : « ${variant.title} » (${variant.durationLabel}).`;
   }
 
+  function tickSitTimer() {
+    if (!sitRunning || !sitEndAt) return;
+    const nextRem = Math.max(0, Math.ceil((sitEndAt - Date.now()) / 1000));
+    if (nextRem > 0 && nextRem === sitRemainingSec) return;
+    sitRemainingSec = nextRem;
+    if (sitRemainingSec <= 0) {
+      clearInterval(sitInterval);
+      sitRunning = false;
+      sitEndAt = null;
+      sitRemainingSec = SIT_TOTAL_SEC;
+      saveTimerState();
+      recommendExerciseAfterTimer();
+    }
+    updateSitDisplay();
+  }
+
+  function startSitInterval() {
+    clearInterval(sitInterval);
+    sitInterval = setInterval(tickSitTimer, 500);
+  }
+
   function toggleSitTimer() {
     if (sitRunning) {
       clearInterval(sitInterval);
+      sitRemainingSec = sitEndAt
+        ? Math.max(0, Math.ceil((sitEndAt - Date.now()) / 1000))
+        : sitRemainingSec;
       sitRunning = false;
+      sitEndAt = null;
       updateSitDisplay();
+      saveTimerState();
       return;
     }
 
@@ -264,17 +339,10 @@
     }
 
     sitRunning = true;
+    sitEndAt = Date.now() + sitRemainingSec * 1000;
     updateSitDisplay();
-    sitInterval = setInterval(() => {
-      sitRemainingSec -= 1;
-      if (sitRemainingSec <= 0) {
-        clearInterval(sitInterval);
-        sitRunning = false;
-        sitRemainingSec = SIT_TOTAL_SEC;
-        recommendExerciseAfterTimer();
-      }
-      updateSitDisplay();
-    }, 1000);
+    saveTimerState();
+    startSitInterval();
   }
 
   function getSortedExercises() {
@@ -353,6 +421,7 @@
     clearInterval(exInterval);
     window.CadenceAI.stopSpeaking();
     exRunning = false;
+    exEndAt = null;
     exCompletedInSession = false;
     exElapsedSec = 0;
     aiCheckInFlight = false;
@@ -373,6 +442,140 @@
     $('#btnCompleteExercise').querySelector('span').textContent = "J'ai terminé";
     $('#aiFeedbackText').textContent = 'Démarrez l’exercice : le coach vérifie votre posture toutes les 5 secondes si la caméra est activée.';
     updateLiveCheckLabel();
+    saveTimerState();
+  }
+
+  let lastCheckBucket = 0;
+
+  function tickExTimer() {
+    if (!exRunning || !exEndAt) return;
+    const nextRem = Math.max(0, Math.ceil((exEndAt - Date.now()) / 1000));
+    if (nextRem > 0 && nextRem === exRemainingSec) return;
+
+    exRemainingSec = nextRem;
+    exElapsedSec = Math.max(0, exTotalSec - exRemainingSec);
+    $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
+    updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
+    updateLiveCheckLabel();
+
+    if (exRemainingSec <= 0) {
+      clearInterval(exInterval);
+      exRunning = false;
+      exEndAt = null;
+      completeActiveExercise();
+      return;
+    }
+
+    const bucket = Math.floor(exElapsedSec / 5);
+    if (cameraStream && bucket > 0 && bucket !== lastCheckBucket && !aiCheckInFlight) {
+      lastCheckBucket = bucket;
+      handleAnalyzePosture(true);
+    }
+  }
+
+  function startExInterval() {
+    clearInterval(exInterval);
+    lastCheckBucket = Math.floor(exElapsedSec / 5);
+    exInterval = setInterval(tickExTimer, 500);
+  }
+
+  function markExerciseCompletedUI() {
+    exCompletedInSession = true;
+    clearInterval(exInterval);
+    exRunning = false;
+    exEndAt = null;
+    exRemainingSec = 0;
+    $('#exTimerDisplay').textContent = '00:00';
+    updateGauge($('#exGaugeFill'), 0, exTotalSec);
+    $('#btnStartExercise').disabled = true;
+    $('#btnCompleteExercise').disabled = true;
+    $('#btnStartExText').textContent = 'Temps écoulé';
+    $('#btnCompleteExercise').querySelector('span').textContent = 'Séance validée';
+    updateLiveCheckLabel();
+  }
+
+  function restoreTimerState() {
+    const key = getTimerStorageKey();
+    if (!key) return false;
+    let saved = null;
+    try {
+      const raw = localStorage.getItem(key);
+      saved = raw ? JSON.parse(raw) : null;
+    } catch {
+      saved = null;
+    }
+    if (!saved || typeof saved !== 'object') return false;
+
+    const now = Date.now();
+    let sitTriggeredCoach = false;
+
+    if (saved.sitRunning && saved.sitEndAt) {
+      const remSit = Math.max(0, Math.ceil((saved.sitEndAt - now) / 1000));
+      if (remSit > 0) {
+        sitRemainingSec = remSit;
+        sitEndAt = saved.sitEndAt;
+        sitRunning = true;
+        updateSitDisplay();
+        startSitInterval();
+      } else {
+        sitRemainingSec = SIT_TOTAL_SEC;
+        sitRunning = false;
+        sitEndAt = null;
+        recommendExerciseAfterTimer();
+        updateSitDisplay();
+        sitTriggeredCoach = true;
+      }
+    } else if (typeof saved.sitRemainingSec === 'number' && saved.sitRemainingSec > 0 && saved.sitRemainingSec < SIT_TOTAL_SEC) {
+      sitRemainingSec = saved.sitRemainingSec;
+      sitRunning = false;
+      sitEndAt = null;
+      updateSitDisplay();
+    }
+
+    if (!sitTriggeredCoach && saved.exId) {
+      const foundEx = EXERCISES.find((e) => e.id === saved.exId);
+      if (foundEx) {
+        selectExercise(foundEx);
+        const variant = getUserVariant(foundEx);
+        if (saved.exTotalSec === variant.durationSec) {
+          if (saved.exCompletedInSession) {
+            markExerciseCompletedUI();
+          } else if (saved.exRunning && saved.exEndAt) {
+            const remEx = Math.max(0, Math.ceil((saved.exEndAt - now) / 1000));
+            exTotalSec = variant.durationSec;
+            exRemainingSec = remEx;
+            exElapsedSec = Math.max(0, exTotalSec - remEx);
+            if (remEx > 0) {
+              exRunning = true;
+              exEndAt = saved.exEndAt;
+              $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
+              updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
+              $('#btnStartExText').textContent = 'Pause';
+              updateLiveCheckLabel();
+              startExInterval();
+            } else {
+              completeActiveExercise();
+            }
+          } else if (typeof saved.exRemainingSec === 'number' && saved.exRemainingSec > 0 && saved.exRemainingSec < variant.durationSec) {
+            exRemainingSec = saved.exRemainingSec;
+            exElapsedSec = Math.max(0, variant.durationSec - exRemainingSec);
+            exRunning = false;
+            exEndAt = null;
+            $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
+            updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
+            $('#btnStartExText').textContent = 'Reprendre';
+            updateLiveCheckLabel();
+          }
+        }
+      }
+    }
+
+    const allowedViews = ['view-today', 'view-coach', 'view-stats', 'view-social', 'view-profile'];
+    if (!sitTriggeredCoach && allowedViews.includes(saved.activeViewId)) {
+      switchView(saved.activeViewId);
+      return true;
+    }
+    return sitTriggeredCoach;
   }
 
   function toggleExerciseTimer() {
@@ -380,48 +583,38 @@
 
     if (exRunning) {
       clearInterval(exInterval);
+      exRemainingSec = exEndAt
+        ? Math.max(0, Math.ceil((exEndAt - Date.now()) / 1000))
+        : exRemainingSec;
+      exElapsedSec = Math.max(0, exTotalSec - exRemainingSec);
       exRunning = false;
+      exEndAt = null;
       window.CadenceAI.stopSpeaking();
       $('#btnStartExText').textContent = 'Reprendre';
       updateLiveCheckLabel();
+      saveTimerState();
       return;
     }
 
     const isFreshStart = exElapsedSec === 0;
     exRunning = true;
+    exEndAt = Date.now() + exRemainingSec * 1000;
     $('#btnStartExText').textContent = 'Pause';
     updateLiveCheckLabel();
+    saveTimerState();
 
     if (isFreshStart && voiceEnabled && activeExercise) {
       const variant = getUserVariant(activeExercise);
       window.CadenceAI.speak(`${variant.title}. ${variant.instructions}`);
     }
 
-    exInterval = setInterval(() => {
-      exRemainingSec -= 1;
-      exElapsedSec += 1;
-      $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
-      updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
-      updateLiveCheckLabel();
-
-      if (exRemainingSec <= 0) {
-        clearInterval(exInterval);
-        exRunning = false;
-        completeActiveExercise();
-        return;
-      }
-
-      if (cameraStream && exElapsedSec > 0 && exElapsedSec % 5 === 0 && !aiCheckInFlight) {
-        handleAnalyzePosture(true);
-      }
-    }, 1000);
+    startExInterval();
   }
 
   async function completeActiveExercise() {
     if (exCompletedInSession || !activeExercise) return;
-    exCompletedInSession = true;
-    clearInterval(exInterval);
-    exRunning = false;
+    markExerciseCompletedUI();
+    saveTimerState();
 
     const variant = getUserVariant(activeExercise);
     const activeMinutes = Math.max(1, Math.round(variant.durationSec / 60));
@@ -447,12 +640,6 @@
     }
 
     exRemainingSec = 0;
-    $('#exTimerDisplay').textContent = '00:00';
-    updateGauge($('#exGaugeFill'), 0, exTotalSec);
-    $('#btnStartExercise').disabled = true;
-    $('#btnCompleteExercise').disabled = true;
-    $('#btnStartExText').textContent = 'Temps écoulé';
-    $('#btnCompleteExercise').querySelector('span').textContent = 'Séance validée';
     updateLiveCheckLabel();
 
     await core.persistUser(currentUser);
@@ -876,6 +1063,15 @@
     $('#btnNextExercise').addEventListener('click', selectNextExercise);
     $('#btnShareChallenge').addEventListener('click', shareChallenge);
     $('#friendAddForm').addEventListener('submit', handleAddFriend);
+    window.addEventListener('pagehide', saveTimerState);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        saveTimerState();
+      } else if (timersReady) {
+        tickSitTimer();
+        tickExTimer();
+      }
+    });
 
     setAuthMode('register');
 
