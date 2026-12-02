@@ -198,6 +198,24 @@ window.CadenceCore = (() => {
     };
   }
 
+  async function checkEmailExists(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return { ok: false, error: 'Adresse e-mail requise.' };
+    try {
+      const res = await fetch(`./api/users?email=${encodeURIComponent(cleanEmail)}&check=1`, {
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && typeof data.exists === 'boolean') {
+        return { ok: true, exists: data.exists };
+      }
+      return { ok: false, error: data?.error || 'Impossible de vérifier l’adresse e-mail.' };
+    } catch {
+      const accounts = loadFallbackAccounts();
+      return { ok: true, exists: Boolean(accounts[cleanEmail]) };
+    }
+  }
+
   async function registerUser({ name, email, password }) {
     const cleanEmail = email.trim().toLowerCase();
     const check = validatePassword(password, cleanEmail);
@@ -666,6 +684,7 @@ window.CadenceCore = (() => {
     LEVEL_PROFILES,
     CATEGORY_META,
     validatePassword,
+    checkEmailExists,
     registerUser,
     loginUser,
     getSessionUser,

@@ -44,26 +44,31 @@
         </div>
 
         <div class="auth-form-cell">
-          <div class="auth-tabs" role="tablist">
-            <button type="button" class="auth-tab" id="btnModeRegister" aria-selected="true">Créer un compte</button>
-            <button type="button" class="auth-tab" id="btnModeLogin" aria-selected="false">Se connecter</button>
+          <div class="auth-step-head">
+            <span class="meta-label" id="authStepLabel">Connexion ou inscription</span>
+            <h2 id="authStepTitle" style="margin-top: 0.3rem;">Entrez votre e-mail</h2>
+          </div>
+
+          <div class="auth-email-bar" id="authChosenEmailBar" hidden>
+            <span id="authChosenEmailText" style="font-size: 0.9rem; font-weight: 600; word-break: break-all;"></span>
+            <button type="button" class="btn-link-muted" id="btnChangeEmail">Modifier</button>
           </div>
 
           <form id="authForm" class="form-stack">
-            <div id="registerNameField">
-              <label for="authName" class="field-label">Prénom</label>
-              <input type="text" id="authName" class="field-control" placeholder="Ex : Esteban" autocomplete="given-name" />
-            </div>
-
-            <div>
+            <div id="emailFieldGroup">
               <label for="authEmail" class="field-label">Adresse e-mail</label>
               <input type="email" id="authEmail" class="field-control" required placeholder="esteban@exemple.com" autocomplete="email" />
             </div>
 
-            <div>
-              <label for="authPassword" class="field-label">Mot de passe</label>
-              <input type="password" id="authPassword" class="field-control" required minlength="8" placeholder="8 caractères, majuscule, chiffre, spécial" autocomplete="new-password" />
-              <ul class="password-rules" id="passwordRulesBox" aria-live="polite">
+            <div id="registerNameField" hidden>
+              <label for="authName" class="field-label">Prénom</label>
+              <input type="text" id="authName" class="field-control" placeholder="Ex : Esteban" autocomplete="given-name" />
+            </div>
+
+            <div id="passwordFieldGroup" hidden>
+              <label for="authPassword" class="field-label" id="authPasswordLabel">Mot de passe</label>
+              <input type="password" id="authPassword" class="field-control" placeholder="Votre mot de passe" autocomplete="current-password" />
+              <ul class="password-rules" id="passwordRulesBox" aria-live="polite" hidden>
                 <li data-rule="length">8 caractères minimum</li>
                 <li data-rule="upper">1 majuscule (A-Z)</li>
                 <li data-rule="lower">1 minuscule (a-z)</li>
@@ -75,7 +80,7 @@
             <p class="form-error" id="authError" hidden></p>
 
             <button type="submit" class="btn btn-primary" id="btnAuthSubmit">
-              <span id="btnAuthSubmitText">Créer mon compte</span>
+              <span id="btnAuthSubmitText">Suivant</span>
             </button>
           </form>
         </div>

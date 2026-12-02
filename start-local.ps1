@@ -319,9 +319,14 @@ try {
         continue
       }
       $target = $emailParam.Trim().ToLower()
+      $checkOnly = "$($req.QueryString['check'])" -eq "1"
       $idx = -1
       for ($i = 0; $i -lt $users.Count; $i++) {
         if ($users[$i].email -eq $target) { $idx = $i; break }
+      }
+      if ($checkOnly) {
+        Send-Json $res 200 @{ ok = $true; exists = ($idx -ge 0) }
+        continue
       }
       if ($idx -lt 0) {
         Send-Json $res 404 @{ error = "Utilisateur introuvable" }

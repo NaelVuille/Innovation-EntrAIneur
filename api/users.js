@@ -38,6 +38,9 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'E-mail requis' });
       }
       const row = await findUserByEmail(emailParam);
+      if (req.query?.check === '1') {
+        return res.status(200).json({ ok: true, exists: Boolean(row) });
+      }
       if (!row) return res.status(404).json({ error: 'Utilisateur introuvable' });
 
       const raw = normalizeDailyProgress(mergeRawProfile(row));

@@ -5,7 +5,7 @@
   const LEVEL_PROFILES = core.LEVEL_PROFILES;
   const EXERCISES = window.CADENCE_EXERCISES;
 
-  let authMode = 'register';
+  let authMode = 'email';
   let currentUser = null;
 
   const TIMER_STORAGE_PREFIX = 'cadence_timers_v1_';
@@ -93,18 +93,45 @@
 
   function setAuthMode(mode) {
     authMode = mode;
+    const isEmail = mode === 'email';
+    const isLogin = mode === 'login';
     const isReg = mode === 'register';
-    $('#btnModeRegister').setAttribute('aria-selected', String(isReg));
-    $('#btnModeLogin').setAttribute('aria-selected', String(!isReg));
+
+    $('#emailFieldGroup').hidden = !isEmail;
+    $('#authEmail').required = isEmail;
+    $('#authChosenEmailBar').hidden = isEmail;
+    if (!isEmail) {
+      $('#authChosenEmailText').textContent = $('#authEmail').value.trim().toLowerCase();
+    }
+
     $('#registerNameField').hidden = !isReg;
     $('#authName').required = isReg;
+
+    $('#passwordFieldGroup').hidden = isEmail;
     const pwdInput = $('#authPassword');
+    pwdInput.required = isLogin || isReg;
     pwdInput.minLength = isReg ? 8 : 1;
     pwdInput.placeholder = isReg
       ? '8 caractères, majuscule, chiffre, spécial'
       : 'Votre mot de passe';
     pwdInput.autocomplete = isReg ? 'new-password' : 'current-password';
-    $('#btnAuthSubmitText').textContent = isReg ? 'Créer le compte' : 'Se connecter';
+    $('#authPasswordLabel').textContent = isReg ? 'Créer un mot de passe' : 'Mot de passe';
+
+    if (isEmail) {
+      $('#authStepLabel').textContent = 'Connexion ou inscription';
+      $('#authStepTitle').textContent = 'Entrez votre e-mail';
+      $('#btnAuthSubmitText').textContent = 'Suivant';
+      pwdInput.value = '';
+    } else if (isLogin) {
+      $('#authStepLabel').textContent = 'Compte trouvé';
+      $('#authStepTitle').textContent = 'Entrez votre mot de passe';
+      $('#btnAuthSubmitText').textContent = 'Se connecter';
+    } else {
+      $('#authStepLabel').textContent = 'Nouveau compte';
+      $('#authStepTitle').textContent = 'Complétez votre profil';
+      $('#btnAuthSubmitText').textContent = 'Créer mon compte';
+    }
+
     $('#authError').hidden = true;
     updatePasswordRulesUI();
   }
@@ -173,7 +200,36 @@
     const password = $('#authPassword').value;
     const name = $('#authName').value.trim();
     const errorEl = $('#authError');
+    const submitBtn = $('#btnAuthSubmit');
     errorEl.hidden = true;
+
+    if (authMode === 'email') {
+      if (!email || !email.includes('@')) {
+        errorEl.textContent = 'Veuillez entrer une adresse e-mail valide.';
+        errorEl.hidden = false;
+        return;
+      }
+      submitBtn.disabled = true;
+      $('#btnAuthSubmitText').textContent = 'Vérification…';
+      const check = await core.checkEmailExists(email);
+      submitBtn.disabled = false;
+
+      if (!check.ok) {
+        $('#btnAuthSubmitText').textContent = 'Suivant';
+        errorEl.textContent = check.error || 'Vérification impossible.';
+        errorEl.hidden = false;
+        return;
+      }
+
+      if (check.exists) {
+        setAuthMode('login');
+        $('#authPassword').focus();
+      } else {
+        setAuthMode('register');
+        $('#authName').focus();
+      }
+      return;
+    }
 
     if (authMode === 'register') {
       const res = await core.registerUser({ name: name || 'Utilisateur', email, password });
@@ -217,7 +273,7 @@
     core.clearSession();
     currentUser = null;
     $('#authForm').reset();
-    setAuthMode('login');
+    setAuthMode('email');
     showAuthScreen();
   }
 
@@ -1060,8 +1116,10 @@
     }).format(new Date());
     $('#todayDateLabel').textContent = fmt.toUpperCase();
 
-    $('#btnModeRegister').addEventListener('click', () => setAuthMode('register'));
-    $('#btnModeLogin').addEventListener('click', () => setAuthMode('login'));
+    $('#btnChangeEmail')?.addEventListener('click', () => {
+      setAuthMode('email');
+      $('#authEmail')?.focus();
+    });
     $('#authPassword').addEventListener('input', updatePasswordRulesUI);
     $('#authEmail').addEventListener('input', updatePasswordRulesUI);
     $('#authForm').addEventListener('submit', handleAuthSubmit);
@@ -1152,7 +1210,7 @@
       }
     });
 
-    setAuthMode('register');
+    setAuthMode('email');
 
     const saved = await core.getSessionUser();
     if (saved) {
