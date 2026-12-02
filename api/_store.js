@@ -3,10 +3,25 @@ import crypto from 'node:crypto';
 const TABLE = 'cadence_users';
 
 function getConfig() {
-  const url = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  if (!url || !key) {
-    throw new Error('SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY manquante.');
+  const url = (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const key = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_KEY ||
+    ''
+  ).trim();
+
+  const missing = [];
+  if (!url) missing.push('SUPABASE_URL');
+  if (!key) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (missing.length) {
+    throw new Error(`Variable(s) manquante(s) sur Vercel : ${missing.join(', ')}`);
   }
   return { url, key };
 }
