@@ -20,8 +20,8 @@ if (-not (Test-Path $usersFile)) {
 
 $envVars = @{
   "NVIDIA_API_KEY"      = ""
-  "NVIDIA_TEXT_MODEL"   = "meta/llama-3.3-70b-instruct"
-  "NVIDIA_VISION_MODEL" = "meta/llama-3.2-11b-vision-instruct"
+  "NVIDIA_TEXT_MODEL"   = "nvidia/nemotron-3.5-lightning-30b-a3b"
+  "NVIDIA_VISION_MODEL" = "nvidia/nemotron-3.5-super-vl-120b-a12b"
   "FISH_AUDIO_API_KEY"  = ""
   "FISH_AUDIO_VOICE_ID" = ""
   "FISH_AUDIO_MODEL"    = "s2.1-pro"
@@ -556,7 +556,15 @@ try {
 
       $payload = Read-RequestBody $req
       $hasImage = $null -ne $payload.imageBase64 -and "$($payload.imageBase64)".Length -gt 20
-      $model = if ($hasImage) { $envVars["NVIDIA_VISION_MODEL"] } else { $envVars["NVIDIA_TEXT_MODEL"] }
+      $defaultVision = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+      $defaultText = "nvidia/nemotron-3.5-lightning-30b-a3b"
+      $retiredModels = @("meta/llama-3.2-11b-vision-instruct", "meta/llama-3.2-90b-vision-instruct", "meta/llama-3.3-70b-instruct")
+      $configuredModel = if ($hasImage) { "$($envVars['NVIDIA_VISION_MODEL'])".Trim() } else { "$($envVars['NVIDIA_TEXT_MODEL'])".Trim() }
+      $model = if ([string]::IsNullOrWhiteSpace($configuredModel) -or ($retiredModels -contains $configuredModel)) {
+        if ($hasImage) { $defaultVision } else { $defaultText }
+      } else {
+        $configuredModel
+      }
 
       $userContent = if ($hasImage) {
         @(
@@ -573,8 +581,9 @@ try {
           @{ role = "system"; content = "$($payload.systemPrompt)" },
           @{ role = "user"; content = $userContent }
         )
-        max_tokens = 240
-        temperature = 0.4
+        max_tokens = 220
+        temperature = 0.25
+        chat_template_kwargs = @{ enable_thinking = $false }
       } | ConvertTo-Json -Depth 10
 
       try {
@@ -582,8 +591,12 @@ try {
           -Method Post `
           -Headers @{ "Authorization" = "Bearer $($envVars['NVIDIA_API_KEY'])"; "Content-Type" = "application/json" } `
           -Body ([System.Text.Encoding]::UTF8.GetBytes($nimBody))
-        $reply = $nimRes.choices[0].message.content.Trim()
-        Send-Json $res 200 @{ reply = $reply; model = $model }
+        $reply = "$($nimRes.choices[0].message.content)".Trim()
+        if ([string]::IsNullOrWhiteSpace($reply)) {
+          Send-Json $res 502 @{ error = "Réponse vide du modèle IA" }
+        } else {
+          Send-Json $res 200 @{ reply = $reply; model = $model }
+        }
       } catch {
         Send-Json $res 502 @{ error = $_.Exception.Message }
       }

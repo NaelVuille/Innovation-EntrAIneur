@@ -492,7 +492,9 @@
         video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false
       });
-      $('#coachVideo').srcObject = cameraStream;
+      const video = $('#coachVideo');
+      video.srcObject = cameraStream;
+      await video.play().catch(() => {});
       viewport.setAttribute('data-camera-state', 'active');
       $('#btnCameraText').textContent = 'Couper la caméra';
       updateLiveCheckLabel();
@@ -531,6 +533,9 @@
 
     try {
       const frame = captureEphemeralFrame();
+      if (isAutoLive && !frame) {
+        return;
+      }
       const res = await window.CadenceAI.analyzePosture({
         exerciseTitle: variant.title,
         exerciseZone: activeExercise.zoneLabel,
@@ -540,7 +545,7 @@
       });
 
       $('#aiFeedbackText').textContent = res.reply;
-      if (voiceEnabled && !exCompletedInSession) {
+      if (voiceEnabled && !exCompletedInSession && (res.ok || !isAutoLive)) {
         window.CadenceAI.speak(res.reply);
       }
     } finally {
