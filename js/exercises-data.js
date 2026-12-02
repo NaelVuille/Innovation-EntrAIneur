@@ -2,7 +2,8 @@
  * Catalogue de 16 exercices (4 par catégorie : dos, yeux, jambes, global)
  * avec 6 variantes d'intensité correspondant aux 6 états physiques.
  */
-window.CADENCE_EXERCISES = (() => {
+const _cadenceRoot = typeof window !== 'undefined' ? window : globalThis;
+_cadenceRoot.CADENCE_EXERCISES = (() => {
   'use strict';
 
   function buildExercise(id, zone, zoneLabel, variants) {

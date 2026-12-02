@@ -1,8 +1,11 @@
-import { findUserByEmail, supabaseFetch, toPublicUser, updateUserProfileRow } from './_store.js';
-
-function uniqueEmails(arr) {
-  return [...new Set((Array.isArray(arr) ? arr : []).map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))];
-}
+import {
+  findUserByEmail,
+  reconcileFriendLists,
+  supabaseFetch,
+  toPublicUser,
+  uniqueEmails,
+  updateUserProfileRow
+} from './_store.js';
 
 async function fetchUsersByEmails(emails) {
   const list = uniqueEmails(emails);
@@ -53,7 +56,13 @@ export default async function handler(req, res) {
       const meRow = await findUserByEmail(email);
       if (!meRow) return res.status(404).json({ error: 'Utilisateur introuvable' });
 
-      const view = await buildFriendsView(toPublicUser(meRow));
+      const publicMe = toPublicUser(meRow);
+      const { profile: cleanedMe, changed } = await reconcileFriendLists(publicMe);
+      if (changed) {
+        await updateUserProfileRow(email, { ...(meRow.profile || {}), ...cleanedMe });
+      }
+
+      const view = await buildFriendsView(cleanedMe);
       return res.status(200).json({ ok: true, ...view });
     }
 

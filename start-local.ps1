@@ -160,6 +160,72 @@ function To-PublicUser($u) {
   }
 }
 
+function Load-ExerciseCatalog {
+  $map = @{}
+  $exFile = Join-Path $root "js\exercises-data.js"
+  if (-not (Test-Path $exFile)) { return $map }
+  $lines = Get-Content $exFile -Encoding UTF8
+  $curId = $null
+  $curZone = "dos"
+  foreach ($ln in $lines) {
+    if ($ln -match "buildExercise\('([^']+)',\s*'([^']+)'") {
+      $curId = $matches[1]
+      $curZone = $matches[2]
+      $map[$curId] = @{ zone = $curZone; variants = @{} }
+    } elseif ($curId -and $ln -match "^\s*([a-z_]+):\s*v\('[^']*',\s*(\d+),\s*(\d+),") {
+      $lvl = $matches[1]
+      $sec = [int]$matches[2]
+      $pts = [int]$matches[3]
+      $map[$curId].variants[$lvl] = @{ durationSec = $sec; points = $pts; zone = $curZone }
+    }
+  }
+  return $map
+}
+
+$exerciseCatalog = Load-ExerciseCatalog
+
+function Get-ExerciseVariant($exId, $lvl) {
+  if (-not $exerciseCatalog.ContainsKey($exId)) { return $null }
+  $ex = $exerciseCatalog[$exId]
+  $key = if ($lvl -and $ex.variants.ContainsKey($lvl)) { $lvl } else { "modere" }
+  return $ex.variants[$key]
+}
+
+function Normalize-DailyProgress($u) {
+  $today = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
+  $changed = $false
+  if ($u.lastActiveDate -ne $today) {
+    $u | Add-Member -NotePropertyName lastActiveDate -NotePropertyValue $today -Force
+    $u | Add-Member -NotePropertyName completedTodayIds -NotePropertyValue @() -Force
+    $changed = $true
+  }
+  return $changed
+}
+
+function Reconcile-UserFriends($u, $allUsers) {
+  $existingSet = @{}
+  foreach ($item in @($allUsers)) {
+    if ($item.email) { $existingSet["$($item.email)".Trim().ToLower()] = $true }
+  }
+  $meEmail = "$($u.email)".Trim().ToLower()
+  $rawFriends = @(Get-UniqueEmails $u.friends | Where-Object { $_ -ne $meEmail })
+  $rawSent = @(Get-UniqueEmails $u.friendRequestsSent | Where-Object { $_ -ne $meEmail })
+  $rawRecv = @(Get-UniqueEmails $u.friendRequestsReceived | Where-Object { $_ -ne $meEmail })
+
+  $cleanFriends = @($rawFriends | Where-Object { $existingSet.ContainsKey($_) })
+  $cleanSent = @($rawSent | Where-Object { $existingSet.ContainsKey($_) -and ($cleanFriends -notcontains $_) })
+  $cleanRecv = @($rawRecv | Where-Object { $existingSet.ContainsKey($_) -and ($cleanFriends -notcontains $_) })
+
+  $changed = (($cleanFriends -join ",") -ne ($rawFriends -join ",")) -or
+             (($cleanSent -join ",") -ne ($rawSent -join ",")) -or
+             (($cleanRecv -join ",") -ne ($rawRecv -join ","))
+
+  $u | Add-Member -NotePropertyName friends -NotePropertyValue @($cleanFriends) -Force
+  $u | Add-Member -NotePropertyName friendRequestsSent -NotePropertyValue @($cleanSent) -Force
+  $u | Add-Member -NotePropertyName friendRequestsReceived -NotePropertyValue @($cleanRecv) -Force
+  return $changed
+}
+
 function Get-UniqueEmails($arr) {
   if ($null -eq $arr) { return @() }
   $set = @()
@@ -242,18 +308,28 @@ try {
 
     # --- GESTION UTILISATEURS DANS data/users.json ---
     if ($path -eq "/api/users" -and $req.HttpMethod -eq "GET") {
-      $users = Read-UsersStore
+      $users = @(Read-UsersStore)
       $emailParam = $req.QueryString["email"]
       if (-not $emailParam) {
         Send-Json $res 400 @{ error = "E-mail requis" }
         continue
       }
       $target = $emailParam.Trim().ToLower()
-      $found = $users | Where-Object { $_.email -eq $target } | Select-Object -First 1
-      if (-not $found) {
+      $idx = -1
+      for ($i = 0; $i -lt $users.Count; $i++) {
+        if ($users[$i].email -eq $target) { $idx = $i; break }
+      }
+      if ($idx -lt 0) {
         Send-Json $res 404 @{ error = "Utilisateur introuvable" }
       } else {
-        Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $found) }
+        $u = $users[$idx]
+        $dChanged = Normalize-DailyProgress $u
+        $fChanged = Reconcile-UserFriends $u $users
+        if ($dChanged -or $fChanged) {
+          $users[$idx] = $u
+          Write-UsersStore $users
+        }
+        Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $u) }
       }
       continue
     }
@@ -265,10 +341,18 @@ try {
         continue
       }
       $users = @(Read-UsersStore)
-      $me = $users | Where-Object { $_.email -eq $emailParam } | Select-Object -First 1
-      if (-not $me) {
+      $meIdx = -1
+      for ($i = 0; $i -lt $users.Count; $i++) {
+        if ($users[$i].email -eq $emailParam) { $meIdx = $i; break }
+      }
+      if ($meIdx -lt 0) {
         Send-Json $res 404 @{ error = "Utilisateur introuvable" }
         continue
+      }
+      $me = $users[$meIdx]
+      if (Reconcile-UserFriends $me $users) {
+        $users[$meIdx] = $me
+        Write-UsersStore $users
       }
       $view = Build-FriendsView $me $users
       Send-Json $res 200 ([ordered]@{ ok = $true; friends = $view.friends; incoming = $view.incoming; outgoing = $view.outgoing })
@@ -457,6 +541,101 @@ try {
       continue
     }
 
+    if ($path -eq "/api/users" -and $req.HttpMethod -eq "POST") {
+      $payload = Read-RequestBody $req
+      $action = "$($payload.action)".Trim()
+      $email = "$($payload.email)".Trim().ToLower()
+      $exId = "$($payload.exerciseId)".Trim()
+      if ([string]::IsNullOrWhiteSpace($email) -or [string]::IsNullOrWhiteSpace($exId)) {
+        Send-Json $res 400 @{ error = "E-mail et exercice requis." }
+        continue
+      }
+
+      $users = @(Read-UsersStore)
+      $idx = -1
+      for ($i = 0; $i -lt $users.Count; $i++) {
+        if ($users[$i].email -eq $email) { $idx = $i; break }
+      }
+      if ($idx -lt 0) {
+        Send-Json $res 404 @{ error = "Utilisateur introuvable" }
+        continue
+      }
+
+      $u = $users[$idx]
+      [void](Normalize-DailyProgress $u)
+      $variant = Get-ExerciseVariant $exId $u.physicalLevel
+      if (-not $variant) {
+        Send-Json $res 400 @{ error = "Exercice inconnu." }
+        continue
+      }
+
+      $nowMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+
+      if ($action -eq "startExercise") {
+        $u | Add-Member -NotePropertyName activeExerciseSession -NotePropertyValue ([ordered]@{ exerciseId = $exId; startedAt = $nowMs }) -Force
+        [void](Reconcile-UserFriends $u $users)
+        $users[$idx] = $u
+        Write-UsersStore $users
+        Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $u) }
+        continue
+      }
+
+      if ($action -eq "completeExercise") {
+        $sess = $u.activeExerciseSession
+        if (-not $sess -or $sess.exerciseId -ne $exId -or -not $sess.startedAt) {
+          Send-Json $res 400 @{ error = "Démarrez le chronomètre de cet exercice avant de valider." }
+          continue
+        }
+
+        $minReqSec = [Math]::Max(10, [int][Math]::Ceiling($variant.durationSec * 0.75))
+        $elapsedMs = $nowMs - [int64]$sess.startedAt
+        if ($elapsedMs -lt (($minReqSec - 2) * 1000)) {
+          $waitLeft = [Math]::Max(1, [int][Math]::Ceiling($minReqSec - ($elapsedMs / 1000.0)))
+          Send-Json $res 400 @{ error = "Trop rapide : attendez encore $waitLeft s avant de valider cet exercice." }
+          continue
+        }
+
+        if ($u.lastExerciseCompletedAt -and ($nowMs - [int64]$u.lastExerciseCompletedAt) -lt 10000) {
+          Send-Json $res 429 @{ error = "Validation trop rapprochée." }
+          continue
+        }
+
+        $doneIds = @($u.completedTodayIds)
+        $already = $doneIds -contains $exId
+        $pointsAdded = 0
+
+        if (-not $already) {
+          $activeMin = [Math]::Max(1, [int][Math]::Round($variant.durationSec / 60.0))
+          $zone = $variant.zone
+          $pointsAdded = [int]$variant.points
+          $u.points = [int]$u.points + $pointsAdded
+          $u.breaks = [int]$u.breaks + 1
+          $u.minutes = [int]$u.minutes + $activeMin
+
+          if (-not $u.categoryPoints) { $u | Add-Member -NotePropertyName categoryPoints -NotePropertyValue ([pscustomobject]@{ dos = 0; yeux = 0; jambes = 0; global = 0 }) -Force }
+          if (-not $u.categoryMinutes) { $u | Add-Member -NotePropertyName categoryMinutes -NotePropertyValue ([pscustomobject]@{ dos = 0; yeux = 0; jambes = 0; global = 0 }) -Force }
+          $curCatPts = [int]($u.categoryPoints.$zone)
+          $curCatMin = [int]($u.categoryMinutes.$zone)
+          $u.categoryPoints | Add-Member -NotePropertyName $zone -NotePropertyValue ($curCatPts + $pointsAdded) -Force
+          $u.categoryMinutes | Add-Member -NotePropertyName $zone -NotePropertyValue ($curCatMin + $activeMin) -Force
+
+          $doneIds += $exId
+          $u.completedTodayIds = @($doneIds)
+        }
+
+        $u | Add-Member -NotePropertyName activeExerciseSession -NotePropertyValue $null -Force
+        $u | Add-Member -NotePropertyName lastExerciseCompletedAt -NotePropertyValue $nowMs -Force
+        [void](Reconcile-UserFriends $u $users)
+        $users[$idx] = $u
+        Write-UsersStore $users
+        Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $u); pointsAdded = $pointsAdded; alreadyCompleted = $already }
+        continue
+      }
+
+      Send-Json $res 400 @{ error = "Action invalide." }
+      continue
+    }
+
     if ($path -eq "/api/users" -and $req.HttpMethod -eq "PUT") {
       $payload = Read-RequestBody $req
       $email = "$($payload.email)".Trim().ToLower()
@@ -466,20 +645,25 @@ try {
       for ($i = 0; $i -lt $users.Count; $i++) {
         if ($users[$i].email -eq $email) {
           $u = $users[$i]
-          if ($null -ne $payload.name) { $u.name = "$($payload.name)" }
+          [void](Normalize-DailyProgress $u)
+          if ($null -ne $payload.name) {
+            $trimName = "$($payload.name)".Trim()
+            if ($trimName) { $u.name = $trimName }
+          }
           if ($null -ne $payload.assessmentCompleted) { $u.assessmentCompleted = [bool]$payload.assessmentCompleted }
           if ($null -ne $payload.assessmentAnswers) { $u.assessmentAnswers = $payload.assessmentAnswers }
           if ($null -ne $payload.physicalLevel) { $u.physicalLevel = "$($payload.physicalLevel)" }
-          if ($null -ne $payload.points) { $u.points = [int]$payload.points }
-          if ($null -ne $payload.breaks) { $u.breaks = [int]$payload.breaks }
-          if ($null -ne $payload.minutes) { $u.minutes = [int]$payload.minutes }
-          if ($null -ne $payload.categoryPoints) { $u | Add-Member -NotePropertyName categoryPoints -NotePropertyValue $payload.categoryPoints -Force }
-          if ($null -ne $payload.categoryMinutes) { $u | Add-Member -NotePropertyName categoryMinutes -NotePropertyValue $payload.categoryMinutes -Force }
-          if ($null -ne $payload.categoryThresholds) { $u | Add-Member -NotePropertyName categoryThresholds -NotePropertyValue $payload.categoryThresholds -Force }
+          if ($null -ne $payload.categoryThresholds) {
+            if (-not $u.categoryThresholds) { $u | Add-Member -NotePropertyName categoryThresholds -NotePropertyValue ([pscustomobject]@{ dos = 60; yeux = 60; jambes = 60; global = 60 }) -Force }
+            foreach ($zKey in @("dos", "yeux", "jambes", "global")) {
+              $curThr = [int]($u.categoryThresholds.$zKey)
+              $newThr = [int]($payload.categoryThresholds.$zKey)
+              $u.categoryThresholds | Add-Member -NotePropertyName $zKey -NotePropertyValue ([Math]::Max($curThr, $newThr)) -Force
+            }
+          }
           if ($null -ne $payload.zone) { $u.zone = "$($payload.zone)" }
           if ($null -ne $payload.autoCamera) { $u | Add-Member -NotePropertyName autoCamera -NotePropertyValue ([bool]$payload.autoCamera) -Force }
-          if ($null -ne $payload.lastActiveDate) { $u.lastActiveDate = "$($payload.lastActiveDate)" }
-          if ($null -ne $payload.completedTodayIds) { $u.completedTodayIds = @($payload.completedTodayIds) }
+          [void](Reconcile-UserFriends $u $users)
           $users[$i] = $u
           $updatedUser = $u
           break
@@ -493,6 +677,32 @@ try {
 
       Write-UsersStore $users
       Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $updatedUser) }
+      continue
+    }
+
+    if ($path -eq "/api/users" -and $req.HttpMethod -eq "DELETE") {
+      $email = "$($req.QueryString['email'])".Trim().ToLower()
+      if ([string]::IsNullOrWhiteSpace($email)) {
+        $payload = Read-RequestBody $req
+        if ($payload) { $email = "$($payload.email)".Trim().ToLower() }
+      }
+      if ([string]::IsNullOrWhiteSpace($email)) {
+        Send-Json $res 400 @{ error = "E-mail requis" }
+        continue
+      }
+
+      $users = @(Read-UsersStore)
+      $remaining = @($users | Where-Object { $_.email -ne $email })
+      if ($remaining.Count -eq $users.Count) {
+        Send-Json $res 404 @{ error = "Utilisateur introuvable" }
+        continue
+      }
+
+      foreach ($other in $remaining) {
+        [void](Reconcile-UserFriends $other $remaining)
+      }
+      Write-UsersStore $remaining
+      Send-Json $res 200 @{ ok = $true }
       continue
     }
 

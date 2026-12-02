@@ -11,6 +11,8 @@
   --accent: #5b7f32;
   --accent-hover: #486725;
   --accent-ink: #f7f7f2;
+  --danger: #b43728;
+  --danger-deep: #942a1e;
 
   --ink: #1c211b;
   --ink-muted: #555c52;
@@ -269,6 +271,18 @@ h3 {
 .btn-primary:hover {
   background-color: var(--accent-hover);
   border-color: var(--accent-hover);
+  color: var(--accent-ink);
+}
+
+.btn-danger {
+  background-color: var(--danger);
+  border-color: var(--danger);
+  color: var(--accent-ink);
+}
+
+.btn-danger:hover {
+  background-color: var(--danger-deep);
+  border-color: var(--danger-deep);
   color: var(--accent-ink);
 }
 
@@ -1016,6 +1030,37 @@ h3 {
 
 .toggle-switch:checked::before {
   transform: translateX(1.2rem);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background-color: rgba(30, 27, 24, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-card {
+  width: min(28rem, 100%);
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  box-shadow: 0 20px 50px rgba(30, 27, 24, 0.22);
+}
+
+.modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1.35rem;
 }
 
 .save-toast {

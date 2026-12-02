@@ -317,9 +317,12 @@
                 </label>
               </div>
 
-              <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
+              <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.65rem;">
                 <button type="button" class="btn" id="btnLogout" style="width: 100%;">
                   <span>Se déconnecter</span>
+                </button>
+                <button type="button" class="btn btn-danger" id="btnDeleteAccount" style="width: 100%;">
+                  <span>Supprimer mon compte</span>
                 </button>
               </div>
             </div>
@@ -349,6 +352,21 @@
 
     </div>
 
+  </div>
+
+  <div class="modal-backdrop" id="deleteAccountModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteAccountModalTitle">
+      <span class="meta-label" style="color: var(--danger);">Zone irréversible</span>
+      <h2 id="deleteAccountModalTitle" style="margin-top: 0.35rem;">Supprimer votre compte ?</h2>
+      <p class="muted" style="margin-top: 0.55rem;">
+        Toutes vos données (profil, points, amis et historique) seront définitivement effacées et vous serez retiré des listes d’amis.
+      </p>
+      <p class="form-error" id="deleteAccountError" style="margin-top: 0.75rem;" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btnCancelDeleteAccount">Annuler</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmDeleteAccount">Oui, supprimer</button>
+      </div>
+    </div>
   </div>
 
   <script src="./js/profile-core.js"></script>

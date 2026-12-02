@@ -417,6 +417,29 @@
     el.textContent = aiCheckInFlight ? 'Analyse en cours…' : `Prochaine vérif : ${nextIn} s`;
   }
 
+  function getMinCompleteSec() {
+    return Math.max(10, Math.ceil(exTotalSec * 0.75));
+  }
+
+  function updateCompleteButtonState() {
+    const btn = $('#btnCompleteExercise');
+    if (!btn || exCompletedInSession) return;
+    const minSec = getMinCompleteSec();
+    const ready = exElapsedSec >= minSec;
+    btn.disabled = !ready;
+    const alreadyDone = Boolean(
+      activeExercise &&
+      Array.isArray(currentUser?.completedTodayIds) &&
+      currentUser.completedTodayIds.includes(activeExercise.id)
+    );
+    if (!ready) {
+      const waitLeft = Math.max(1, minSec - exElapsedSec);
+      btn.querySelector('span').textContent = `Reste ${waitLeft} s`;
+    } else {
+      btn.querySelector('span').textContent = alreadyDone ? 'Refaire (0 pt)' : "J'ai terminé";
+    }
+  }
+
   function selectExercise(ex) {
     clearInterval(exInterval);
     window.CadenceAI.stopSpeaking();
@@ -437,9 +460,8 @@
     updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
 
     $('#btnStartExercise').disabled = false;
-    $('#btnCompleteExercise').disabled = false;
     $('#btnStartExText').textContent = 'Démarrer';
-    $('#btnCompleteExercise').querySelector('span').textContent = "J'ai terminé";
+    updateCompleteButtonState();
     $('#aiFeedbackText').textContent = 'Démarrez l’exercice : le coach vérifie votre posture toutes les 5 secondes si la caméra est activée.';
     updateLiveCheckLabel();
     saveTimerState();
@@ -457,6 +479,7 @@
     $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
     updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
     updateLiveCheckLabel();
+    updateCompleteButtonState();
 
     if (exRemainingSec <= 0) {
       clearInterval(exInterval);
@@ -552,6 +575,7 @@
               updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
               $('#btnStartExText').textContent = 'Pause';
               updateLiveCheckLabel();
+              updateCompleteButtonState();
               startExInterval();
             } else {
               completeActiveExercise();
@@ -565,6 +589,7 @@
             updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
             $('#btnStartExText').textContent = 'Reprendre';
             updateLiveCheckLabel();
+            updateCompleteButtonState();
           }
         }
       }
@@ -601,7 +626,12 @@
     exEndAt = Date.now() + exRemainingSec * 1000;
     $('#btnStartExText').textContent = 'Pause';
     updateLiveCheckLabel();
+    updateCompleteButtonState();
     saveTimerState();
+
+    if (isFreshStart && activeExercise && currentUser) {
+      core.startExerciseSession(currentUser.email, activeExercise.id);
+    }
 
     if (isFreshStart && voiceEnabled && activeExercise) {
       const variant = getUserVariant(activeExercise);
@@ -612,42 +642,40 @@
   }
 
   async function completeActiveExercise() {
-    if (exCompletedInSession || !activeExercise) return;
+    if (exCompletedInSession || !activeExercise || !currentUser) return;
+    if (exElapsedSec < getMinCompleteSec()) {
+      $('#aiFeedbackText').textContent = `Faites encore ${getMinCompleteSec() - exElapsedSec} s avant de valider.`;
+      updateCompleteButtonState();
+      return;
+    }
+
+    const variant = getUserVariant(activeExercise);
+    $('#btnCompleteExercise').disabled = true;
+
+    const res = await core.completeExerciseSession(currentUser.email, activeExercise.id, variant);
+    if (!res.ok) {
+      $('#aiFeedbackText').textContent = res.error || 'Validation refusée par le serveur.';
+      updateCompleteButtonState();
+      return;
+    }
+
+    if (res.user) {
+      currentUser = res.user;
+    }
     markExerciseCompletedUI();
     saveTimerState();
 
-    const variant = getUserVariant(activeExercise);
-    const activeMinutes = Math.max(1, Math.round(variant.durationSec / 60));
-    const zone = activeExercise.zone || 'dos';
+    const pts = Number(res.pointsAdded || 0);
+    const doneMsg = res.alreadyCompleted
+      ? `Exercice refait : déjà validé aujourd’hui (+0 pt bonus).`
+      : `Séance validée : bravo ${currentUser.name}, +${pts} points gagnés.`;
 
-    currentUser.points += variant.points;
-    currentUser.breaks += 1;
-    currentUser.minutes += activeMinutes;
-    if (!currentUser.categoryPoints) {
-      currentUser.categoryPoints = { dos: 0, yeux: 0, jambes: 0, global: 0 };
-    }
-    if (!currentUser.categoryMinutes) {
-      currentUser.categoryMinutes = { dos: 0, yeux: 0, jambes: 0, global: 0 };
-    }
-    if (!currentUser.categoryThresholds) {
-      currentUser.categoryThresholds = { dos: 60, yeux: 60, jambes: 60, global: 60 };
-    }
-    currentUser.categoryPoints[zone] = (currentUser.categoryPoints[zone] || 0) + variant.points;
-    currentUser.categoryMinutes[zone] = (currentUser.categoryMinutes[zone] || 0) + activeMinutes;
-
-    if (!currentUser.completedTodayIds.includes(activeExercise.id)) {
-      currentUser.completedTodayIds.push(activeExercise.id);
-    }
-
-    exRemainingSec = 0;
-    updateLiveCheckLabel();
-
-    await core.persistUser(currentUser);
-    notifyUser('Pause validée', `+${variant.points} pts ajoutés.`);
-    const doneMsg = `Séance validée : bravo ${currentUser.name}, +${variant.points} points gagnés.`;
+    notifyUser('Pause validée', res.alreadyCompleted ? 'Déjà validé aujourd’hui (+0 pt).' : `+${pts} pts ajoutés.`);
     $('#aiFeedbackText').textContent = doneMsg;
     if (voiceEnabled) {
-      window.CadenceAI.speak(`Bravo ${currentUser.name}, séance validée !`);
+      window.CadenceAI.speak(
+        res.alreadyCompleted ? 'Exercice refait, bien joué !' : `Bravo ${currentUser.name}, séance validée !`
+      );
     }
 
     renderExercises();
@@ -1034,6 +1062,53 @@
     $('#authEmail').addEventListener('input', updatePasswordRulesUI);
     $('#authForm').addEventListener('submit', handleAuthSubmit);
     $('#btnLogout').addEventListener('click', logout);
+
+    const deleteModal = $('#deleteAccountModal');
+    const closeDeleteModal = () => {
+      if (!deleteModal) return;
+      deleteModal.hidden = true;
+      const errEl = $('#deleteAccountError');
+      if (errEl) errEl.hidden = true;
+    };
+    $('#btnDeleteAccount')?.addEventListener('click', () => {
+      if (!deleteModal || !currentUser) return;
+      const errEl = $('#deleteAccountError');
+      if (errEl) errEl.hidden = true;
+      deleteModal.hidden = false;
+      $('#btnCancelDeleteAccount')?.focus();
+    });
+    $('#btnCancelDeleteAccount')?.addEventListener('click', closeDeleteModal);
+    deleteModal?.addEventListener('click', (e) => {
+      if (e.target === deleteModal) closeDeleteModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && deleteModal && !deleteModal.hidden) {
+        closeDeleteModal();
+      }
+    });
+    $('#btnConfirmDeleteAccount')?.addEventListener('click', async () => {
+      if (!currentUser) return;
+      const btn = $('#btnConfirmDeleteAccount');
+      const errEl = $('#deleteAccountError');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Suppression…';
+      }
+      const res = await core.deleteAccount(currentUser.email);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Oui, supprimer';
+      }
+      if (!res.ok) {
+        if (errEl) {
+          errEl.textContent = res.error || 'Suppression impossible.';
+          errEl.hidden = false;
+        }
+        return;
+      }
+      closeDeleteModal();
+      logout();
+    });
 
     $$('[data-nav-target]').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.dataset.navTarget));

@@ -296,18 +296,131 @@ window.CadenceCore = (() => {
   }
 
   async function persistUser(user) {
-    if (!user) return;
+    if (!user) return { ok: false };
     localStorage.setItem(SESSION_KEY, user.email);
     try {
-      await fetch('./api/users', {
+      const res = await fetch('./api/users', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(user)
       });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data && data.user) {
+          Object.assign(user, data.user);
+          return { ok: true, user };
+        }
+      }
     } catch {
       const accounts = loadFallbackAccounts();
+      const cleanedFriends = (Array.isArray(user.friends) ? user.friends : []).filter((e) => Boolean(accounts[e]));
+      const cleanedSent = (Array.isArray(user.friendRequestsSent) ? user.friendRequestsSent : []).filter((e) => Boolean(accounts[e]));
+      const cleanedRecv = (Array.isArray(user.friendRequestsReceived) ? user.friendRequestsReceived : []).filter((e) => Boolean(accounts[e]));
+      user.friends = cleanedFriends;
+      user.friendRequestsSent = cleanedSent;
+      user.friendRequestsReceived = cleanedRecv;
       accounts[user.email] = { ...(accounts[user.email] || {}), ...user };
       saveFallbackAccounts(accounts);
+    }
+    return { ok: true, user };
+  }
+
+  async function startExerciseSession(email, exerciseId) {
+    if (!email || !exerciseId) return { ok: false };
+    try {
+      const res = await fetch('./api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'startExercise', email, exerciseId })
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        return { ok: true, user: data?.user || null };
+      }
+    } catch {
+      const accounts = loadFallbackAccounts();
+      if (accounts[email]) {
+        accounts[email].activeExerciseSession = { exerciseId, startedAt: Date.now() };
+        saveFallbackAccounts(accounts);
+      }
+    }
+    return { ok: false };
+  }
+
+  async function completeExerciseSession(email, exerciseId, fallbackVariant) {
+    if (!email || !exerciseId) return { ok: false, error: 'Paramètres manquants.' };
+    try {
+      const res = await fetch('./api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'completeExercise', email, exerciseId })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { ok: false, error: data?.error || 'Validation refusée.' };
+      }
+      return {
+        ok: true,
+        user: data.user,
+        pointsAdded: Number(data.pointsAdded || 0),
+        alreadyCompleted: Boolean(data.alreadyCompleted)
+      };
+    } catch {
+      const accounts = loadFallbackAccounts();
+      const u = accounts[email];
+      if (!u) return { ok: false, error: 'Compte introuvable.' };
+      const sess = u.activeExerciseSession;
+      const dur = Number(fallbackVariant?.durationSec || 60);
+      const minReq = Math.max(10, Math.ceil(dur * 0.75));
+      if (!sess || sess.exerciseId !== exerciseId || Date.now() - Number(sess.startedAt || 0) < (minReq - 2) * 1000) {
+        return { ok: false, error: 'Faites au moins 75% de l’exercice avant de valider.' };
+      }
+      u.completedTodayIds = Array.isArray(u.completedTodayIds) ? u.completedTodayIds : [];
+      const already = u.completedTodayIds.includes(exerciseId);
+      let pointsAdded = 0;
+      if (!already && fallbackVariant) {
+        const mins = Math.max(1, Math.round(dur / 60));
+        pointsAdded = Number(fallbackVariant.points || 20);
+        u.points = Number(u.points || 0) + pointsAdded;
+        u.breaks = Number(u.breaks || 0) + 1;
+        u.minutes = Number(u.minutes || 0) + mins;
+        u.completedTodayIds.push(exerciseId);
+      }
+      u.activeExerciseSession = null;
+      accounts[email] = u;
+      saveFallbackAccounts(accounts);
+      return { ok: true, user: u, pointsAdded, alreadyCompleted: already };
+    }
+  }
+
+  async function deleteAccount(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return { ok: false, error: 'E-mail requis.' };
+    try {
+      const res = await fetch(`./api/users?email=${encodeURIComponent(cleanEmail)}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { ok: false, error: data?.error || 'Suppression impossible.' };
+      }
+      clearSession();
+      localStorage.removeItem(`cadence_timers_v1_${cleanEmail}`);
+      return { ok: true };
+    } catch {
+      const accounts = loadFallbackAccounts();
+      delete accounts[cleanEmail];
+      Object.keys(accounts).forEach((k) => {
+        const acc = accounts[k];
+        if (!acc) return;
+        acc.friends = (acc.friends || []).filter((e) => e !== cleanEmail);
+        acc.friendRequestsSent = (acc.friendRequestsSent || []).filter((e) => e !== cleanEmail);
+        acc.friendRequestsReceived = (acc.friendRequestsReceived || []).filter((e) => e !== cleanEmail);
+      });
+      saveFallbackAccounts(accounts);
+      clearSession();
+      localStorage.removeItem(`cadence_timers_v1_${cleanEmail}`);
+      return { ok: true };
     }
   }
 
@@ -553,6 +666,9 @@ window.CadenceCore = (() => {
     loginUser,
     getSessionUser,
     persistUser,
+    startExerciseSession,
+    completeExerciseSession,
+    deleteAccount,
     fetchFriends,
     sendFriendAction,
     clearSession,
