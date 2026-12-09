@@ -1,11 +1,18 @@
 import {
   fetchUsersByEmails as fetchUsersRowsByEmails,
   findUserByEmail,
+  getEffectiveResetWeek,
+  getWeekStartDateStr,
+  normalizeUserProgress,
   reconcileFriendLists,
   toPublicUser,
   uniqueEmails,
   updateUserProfileRow
 } from './_store.js';
+
+function getWeeklyPoints(u, currentWeek) {
+  return getEffectiveResetWeek(u) === currentWeek ? u.points || 0 : 0;
+}
 
 async function fetchUsersByEmails(emails) {
   const rows = await fetchUsersRowsByEmails(emails);
@@ -14,6 +21,7 @@ async function fetchUsersByEmails(emails) {
 }
 
 async function buildFriendsView(me) {
+  const currentWeek = getWeekStartDateStr();
   const friendEmails = uniqueEmails(me.friends);
   const incomingEmails = uniqueEmails(me.friendRequestsReceived);
   const outgoingEmails = uniqueEmails(me.friendRequestsSent);
@@ -22,11 +30,11 @@ async function buildFriendsView(me) {
   const byEmail = new Map(related.map((u) => [u.email, u]));
 
   const friends = [
-    { name: me.name, email: me.email, points: me.points || 0, breaks: me.breaks || 0, isUser: true },
+    { name: me.name, email: me.email, points: getWeeklyPoints(me, currentWeek), breaks: me.breaks || 0, isUser: true },
     ...friendEmails
       .map((em) => byEmail.get(em))
       .filter(Boolean)
-      .map((u) => ({ name: u.name, email: u.email, points: u.points || 0, breaks: u.breaks || 0, isUser: false }))
+      .map((u) => ({ name: u.name, email: u.email, points: getWeeklyPoints(u, currentWeek), breaks: u.breaks || 0, isUser: false }))
   ].sort((a, b) => b.points - a.points);
 
   const incoming = incomingEmails.map((em) => {
@@ -51,9 +59,9 @@ export default async function handler(req, res) {
       const meRow = await findUserByEmail(email);
       if (!meRow) return res.status(404).json({ error: 'Utilisateur introuvable' });
 
-      const publicMe = toPublicUser(meRow);
-      const { profile: cleanedMe, changed } = await reconcileFriendLists(publicMe);
-      if (changed) {
+      const { profile: normalizedMe, changed: progChanged } = normalizeUserProgress(toPublicUser(meRow));
+      const { profile: cleanedMe, changed } = await reconcileFriendLists(normalizedMe);
+      if (changed || progChanged) {
         await updateUserProfileRow(email, { ...(meRow.profile || {}), ...cleanedMe });
       }
 

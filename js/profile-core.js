@@ -216,6 +216,50 @@ window.CadenceCore = (() => {
     }
   }
 
+  function getWeekStartDateStr(date = new Date()) {
+    const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+    const day = d.getUTCDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    d.setUTCDate(d.getUTCDate() + diffToMonday);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function getEffectiveResetWeek(user) {
+    if (user?.lastResetWeek) return String(user.lastResetWeek);
+    if (user?.lastActiveDate) {
+      const parsed = new Date(`${user.lastActiveDate}T00:00:00Z`);
+      if (!Number.isNaN(parsed.getTime())) return getWeekStartDateStr(parsed);
+    }
+    return getWeekStartDateStr();
+  }
+
+  function normalizeUserProgress(user) {
+    if (!user) return false;
+    const today = new Date().toISOString().slice(0, 10);
+    const currentWeek = getWeekStartDateStr();
+    const prevWeek = getEffectiveResetWeek(user);
+    let changed = false;
+
+    if (prevWeek !== currentWeek) {
+      user.points = 0;
+      user.categoryPoints = { dos: 0, yeux: 0, jambes: 0, global: 0 };
+      user.categoryThresholds = { dos: 60, yeux: 60, jambes: 60, global: 60 };
+      user.lastResetWeek = currentWeek;
+      changed = true;
+    } else if (!user.lastResetWeek) {
+      user.lastResetWeek = currentWeek;
+      changed = true;
+    }
+
+    if (user.lastActiveDate !== today) {
+      user.lastActiveDate = today;
+      user.completedTodayIds = [];
+      user.completedTodayCounts = {};
+      changed = true;
+    }
+    return changed;
+  }
+
   async function registerUser({ name, email, password }) {
     const cleanEmail = email.trim().toLowerCase();
     const check = validatePassword(password, cleanEmail);
@@ -255,7 +299,9 @@ window.CadenceCore = (() => {
         categoryThresholds: { dos: 60, yeux: 60, jambes: 60, global: 60 },
         zone: 'dos',
         autoCamera: false,
+        teasingCoach: false,
         lastActiveDate: new Date().toISOString().slice(0, 10),
+        lastResetWeek: getWeekStartDateStr(),
         completedTodayIds: [],
         completedTodayCounts: {},
       };
@@ -447,16 +493,18 @@ window.CadenceCore = (() => {
   }
 
   function buildLocalFriendsView(me, accounts) {
+    const currentWeek = getWeekStartDateStr();
+    const weeklyPts = (u) => (getEffectiveResetWeek(u) === currentWeek ? u.points || 0 : 0);
     const friendEmails = [...new Set(Array.isArray(me.friends) ? me.friends : [])];
     const inEmails = [...new Set(Array.isArray(me.friendRequestsReceived) ? me.friendRequestsReceived : [])];
     const outEmails = [...new Set(Array.isArray(me.friendRequestsSent) ? me.friendRequestsSent : [])];
 
     const friends = [
-      { name: me.name, email: me.email, points: me.points || 0, breaks: me.breaks || 0, isUser: true },
+      { name: me.name, email: me.email, points: weeklyPts(me), breaks: me.breaks || 0, isUser: true },
       ...friendEmails
         .map((em) => accounts[em])
         .filter(Boolean)
-        .map((u) => ({ name: u.name, email: u.email, points: u.points || 0, breaks: u.breaks || 0, isUser: false }))
+        .map((u) => ({ name: u.name, email: u.email, points: weeklyPts(u), breaks: u.breaks || 0, isUser: false }))
     ].sort((a, b) => b.points - a.points);
 
     const incoming = inEmails.map((em) => ({ email: em, name: accounts[em]?.name || em }));
@@ -700,6 +748,7 @@ window.CadenceCore = (() => {
     getPriorityZone,
     getPendingCategoryUpgrade,
     applyCategoryUpgrade,
+    normalizeUserProgress,
     renderAssessmentForm
   };
 })();

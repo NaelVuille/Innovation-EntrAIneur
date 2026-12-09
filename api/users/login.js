@@ -1,4 +1,11 @@
-import { findUserByEmail, toPublicUser, verifyPassword } from '../_store.js';
+import {
+  defaultProfile,
+  findUserByEmail,
+  normalizeUserProgress,
+  toPublicUser,
+  updateUserProfileRow,
+  verifyPassword
+} from '../_store.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -15,7 +22,18 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: 'E-mail ou mot de passe incorrect.' });
     }
 
-    return res.status(200).json({ ok: true, user: toPublicUser(existing) });
+    const merged = {
+      ...defaultProfile(existing.name, existing.email),
+      ...(existing.profile || {}),
+      name: existing.name,
+      email: existing.email
+    };
+    const { profile: normalized, changed } = normalizeUserProgress(merged);
+    if (changed) {
+      await updateUserProfileRow(cleanEmail, normalized);
+    }
+
+    return res.status(200).json({ ok: true, user: toPublicUser({ ...existing, profile: normalized }) });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

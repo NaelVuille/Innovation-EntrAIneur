@@ -154,7 +154,9 @@ function To-PublicUser($u) {
     categoryThresholds     = $catThr
     zone                   = if ($u.zone) { $u.zone } else { "dos" }
     autoCamera             = [bool]$u.autoCamera
+    teasingCoach           = [bool]$u.teasingCoach
     lastActiveDate         = $u.lastActiveDate
+    lastResetWeek          = $u.lastResetWeek
     completedTodayIds      = @($u.completedTodayIds)
     completedTodayCounts   = $countsObj
     friends                = $friendsList
@@ -194,9 +196,41 @@ function Get-ExerciseVariant($exId, $lvl) {
   return $ex.variants[$key]
 }
 
+function Get-WeekStartDateStr([datetime]$dt = [DateTime]::UtcNow) {
+  $utc = $dt.ToUniversalTime().Date
+  $dow = [int]$utc.DayOfWeek
+  $diff = if ($dow -eq 0) { -6 } else { 1 - $dow }
+  return $utc.AddDays($diff).ToString("yyyy-MM-dd")
+}
+
+function Get-EffectiveResetWeek($u) {
+  if ($u.lastResetWeek) { return "$($u.lastResetWeek)".Trim() }
+  if ($u.lastActiveDate) {
+    try {
+      $d = [datetime]::ParseExact("$($u.lastActiveDate)".Trim(), "yyyy-MM-dd", $null)
+      return Get-WeekStartDateStr $d
+    } catch {}
+  }
+  return Get-WeekStartDateStr
+}
+
 function Normalize-DailyProgress($u) {
   $today = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
+  $curWeek = Get-WeekStartDateStr
+  $prevWeek = Get-EffectiveResetWeek $u
   $changed = $false
+
+  if ($prevWeek -ne $curWeek) {
+    $u.points = 0
+    $u | Add-Member -NotePropertyName categoryPoints -NotePropertyValue ([pscustomobject]@{ dos = 0; yeux = 0; jambes = 0; global = 0 }) -Force
+    $u | Add-Member -NotePropertyName categoryThresholds -NotePropertyValue ([pscustomobject]@{ dos = 60; yeux = 60; jambes = 60; global = 60 }) -Force
+    $u | Add-Member -NotePropertyName lastResetWeek -NotePropertyValue $curWeek -Force
+    $changed = $true
+  } elseif (-not $u.lastResetWeek) {
+    $u | Add-Member -NotePropertyName lastResetWeek -NotePropertyValue $curWeek -Force
+    $changed = $true
+  }
+
   if ($u.lastActiveDate -ne $today) {
     $u | Add-Member -NotePropertyName lastActiveDate -NotePropertyValue $today -Force
     $u | Add-Member -NotePropertyName completedTodayIds -NotePropertyValue @() -Force
@@ -252,11 +286,14 @@ function Build-FriendsView($me, $allUsers) {
   $inEmails = Get-UniqueEmails $me.friendRequestsReceived
   $outEmails = Get-UniqueEmails $me.friendRequestsSent
 
+  $curWeek = Get-WeekStartDateStr
+  $mePts = if ((Get-EffectiveResetWeek $me) -eq $curWeek) { [int]$me.points } else { 0 }
+
   $friends = @(
     [ordered]@{
       name   = $me.name
       email  = $me.email
-      points = [int]$me.points
+      points = $mePts
       breaks = [int]$me.breaks
       isUser = $true
     }
@@ -264,10 +301,11 @@ function Build-FriendsView($me, $allUsers) {
   foreach ($em in $friendEmails) {
     if ($byEmail.ContainsKey($em)) {
       $f = $byEmail[$em]
+      $fPts = if ((Get-EffectiveResetWeek $f) -eq $curWeek) { [int]$f.points } else { 0 }
       $friends += [ordered]@{
         name   = $f.name
         email  = $f.email
-        points = [int]$f.points
+        points = $fPts
         breaks = [int]$f.breaks
         isUser = $false
       }
@@ -513,7 +551,10 @@ try {
         categoryMinutes     = @{ dos = 0; yeux = 0; jambes = 0; global = 0 }
         categoryThresholds  = @{ dos = 60; yeux = 60; jambes = 60; global = 60 }
         zone                   = "dos"
-        lastActiveDate         = (Get-Date -Format "yyyy-MM-dd")
+        autoCamera             = $false
+        teasingCoach           = $false
+        lastActiveDate         = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
+        lastResetWeek          = (Get-WeekStartDateStr)
         completedTodayIds      = @()
         friends                = @()
         friendRequestsSent     = @()
@@ -544,6 +585,13 @@ try {
       if (-not $valid) {
         Send-Json $res 401 @{ error = "E-mail ou mot de passe incorrect." }
         continue
+      }
+
+      if (Normalize-DailyProgress $found) {
+        for ($i = 0; $i -lt $users.Count; $i++) {
+          if ($users[$i].email -eq $email) { $users[$i] = $found; break }
+        }
+        Write-UsersStore $users
       }
 
       Send-Json $res 200 @{ ok = $true; user = (To-PublicUser $found) }
@@ -677,6 +725,7 @@ try {
           }
           if ($null -ne $payload.zone) { $u.zone = "$($payload.zone)" }
           if ($null -ne $payload.autoCamera) { $u | Add-Member -NotePropertyName autoCamera -NotePropertyValue ([bool]$payload.autoCamera) -Force }
+          if ($null -ne $payload.teasingCoach) { $u | Add-Member -NotePropertyName teasingCoach -NotePropertyValue ([bool]$payload.teasingCoach) -Force }
           [void](Reconcile-UserFriends $u $users)
           $users[$i] = $u
           $updatedUser = $u

@@ -3,6 +3,7 @@ import {
   deleteUserAccount,
   findUserByEmail,
   getExerciseVariantServer,
+  normalizeUserProgress,
   reconcileFriendLists,
   toPublicUser,
   updateUserProfileRow
@@ -15,19 +16,6 @@ function mergeRawProfile(row) {
     name: row.name,
     email: row.email
   };
-}
-
-function normalizeDailyProgress(profile) {
-  const today = new Date().toISOString().slice(0, 10);
-  if (profile.lastActiveDate !== today) {
-    return {
-      ...profile,
-      lastActiveDate: today,
-      completedTodayIds: [],
-      completedTodayCounts: {}
-    };
-  }
-  return profile;
 }
 
 export default async function handler(req, res) {
@@ -43,9 +31,9 @@ export default async function handler(req, res) {
       }
       if (!row) return res.status(404).json({ error: 'Utilisateur introuvable' });
 
-      const raw = normalizeDailyProgress(mergeRawProfile(row));
+      const { profile: raw, changed: progChanged } = normalizeUserProgress(mergeRawProfile(row));
       const { profile: cleaned, changed } = await reconcileFriendLists(raw);
-      if (changed || raw.lastActiveDate !== row.profile?.lastActiveDate) {
+      if (changed || progChanged) {
         await updateUserProfileRow(emailParam, cleaned);
       }
 
@@ -63,7 +51,7 @@ export default async function handler(req, res) {
       const existing = await findUserByEmail(cleanEmail);
       if (!existing) return res.status(404).json({ error: 'Utilisateur introuvable' });
 
-      let raw = normalizeDailyProgress(mergeRawProfile(existing));
+      let { profile: raw } = normalizeUserProgress(mergeRawProfile(existing));
       const variant = getExerciseVariantServer(exId, raw.physicalLevel);
       if (!variant) {
         return res.status(400).json({ error: 'Exercice inconnu.' });
@@ -160,7 +148,7 @@ export default async function handler(req, res) {
       const existing = await findUserByEmail(email);
       if (!existing) return res.status(404).json({ error: 'Utilisateur introuvable' });
 
-      const serverProfile = normalizeDailyProgress(mergeRawProfile(existing));
+      const { profile: serverProfile } = normalizeUserProgress(mergeRawProfile(existing));
       const nextName = payload.name ? String(payload.name).trim() || existing.name : existing.name;
 
       // Autorise uniquement la mise à jour des préférences et de l'estimation physique (jamais points/amis directs)
@@ -171,6 +159,10 @@ export default async function handler(req, res) {
         zone: typeof payload.zone === 'string' ? payload.zone : serverProfile.zone,
         autoCamera:
           typeof payload.autoCamera === 'boolean' ? payload.autoCamera : serverProfile.autoCamera,
+        teasingCoach:
+          typeof payload.teasingCoach === 'boolean'
+            ? payload.teasingCoach
+            : serverProfile.teasingCoach,
         assessmentCompleted:
           typeof payload.assessmentCompleted === 'boolean'
             ? payload.assessmentCompleted

@@ -211,6 +211,59 @@ export function verifyPassword(password, saltB64, expectedHash) {
   }
 }
 
+export function getWeekStartDateStr(date = new Date()) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  d.setUTCDate(d.getUTCDate() + diffToMonday);
+  return d.toISOString().slice(0, 10);
+}
+
+export function getEffectiveResetWeek(profile) {
+  if (profile?.lastResetWeek) return String(profile.lastResetWeek);
+  if (profile?.lastActiveDate) {
+    const parsed = new Date(`${profile.lastActiveDate}T00:00:00Z`);
+    if (!Number.isNaN(parsed.getTime())) {
+      return getWeekStartDateStr(parsed);
+    }
+  }
+  return getWeekStartDateStr();
+}
+
+export function normalizeUserProgress(profile) {
+  const today = new Date().toISOString().slice(0, 10);
+  const currentWeek = getWeekStartDateStr();
+  const prevWeek = getEffectiveResetWeek(profile);
+  let next = profile;
+  let changed = false;
+
+  if (prevWeek !== currentWeek) {
+    next = {
+      ...next,
+      points: 0,
+      categoryPoints: { dos: 0, yeux: 0, jambes: 0, global: 0 },
+      categoryThresholds: { dos: 60, yeux: 60, jambes: 60, global: 60 },
+      lastResetWeek: currentWeek
+    };
+    changed = true;
+  } else if (!next.lastResetWeek) {
+    next = { ...next, lastResetWeek: currentWeek };
+    changed = true;
+  }
+
+  if (next.lastActiveDate !== today) {
+    next = {
+      ...next,
+      lastActiveDate: today,
+      completedTodayIds: [],
+      completedTodayCounts: {}
+    };
+    changed = true;
+  }
+
+  return { profile: next, changed };
+}
+
 export function defaultProfile(name, email) {
   return {
     name: name || 'Utilisateur',
@@ -226,7 +279,9 @@ export function defaultProfile(name, email) {
     categoryThresholds: { dos: 60, yeux: 60, jambes: 60, global: 60 },
     zone: 'dos',
     autoCamera: false,
+    teasingCoach: false,
     lastActiveDate: new Date().toISOString().slice(0, 10),
+    lastResetWeek: getWeekStartDateStr(),
     completedTodayIds: [],
     completedTodayCounts: {},
     friends: [],

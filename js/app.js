@@ -186,11 +186,7 @@
     $('#authScreen').hidden = true;
     $('#mainAppContainer').hidden = false;
 
-    const today = new Date().toISOString().slice(0, 10);
-    if (currentUser.lastActiveDate !== today) {
-      currentUser.completedTodayIds = [];
-      currentUser.completedTodayCounts = {};
-      currentUser.lastActiveDate = today;
+    if (core.normalizeUserProgress(currentUser)) {
       core.persistUser(currentUser);
     }
 
@@ -841,7 +837,8 @@
         zoneId: activeExercise.zone,
         instructions: variant.instructions,
         imageBase64: frame,
-        liveCheck: isAutoLive === true
+        liveCheck: isAutoLive === true,
+        teasing: Boolean(currentUser?.teasingCoach)
       });
 
       $('#aiFeedbackText').textContent = res.reply;
@@ -1045,6 +1042,10 @@
     if (autoCamToggle) {
       autoCamToggle.checked = Boolean(currentUser.autoCamera);
     }
+    const teasingToggle = $('#toggleTeasingCoach');
+    if (teasingToggle) {
+      teasingToggle.checked = Boolean(currentUser.teasingCoach);
+    }
 
     core.renderAssessmentForm(
       $('#settingsAssessmentForm'),
@@ -1207,6 +1208,11 @@
     $('#toggleAutoCamera')?.addEventListener('change', async (e) => {
       if (!currentUser) return;
       currentUser.autoCamera = Boolean(e.target.checked);
+      await core.persistUser(currentUser);
+    });
+    $('#toggleTeasingCoach')?.addEventListener('change', async (e) => {
+      if (!currentUser) return;
+      currentUser.teasingCoach = Boolean(e.target.checked);
       await core.persistUser(currentUser);
     });
     $('#btnStartExercise').addEventListener('click', toggleExerciseTimer);
