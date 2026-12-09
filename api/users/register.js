@@ -1,4 +1,11 @@
-import { defaultProfile, findUserByEmail, hashPassword, supabaseFetch, toPublicUser, validatePasswordStrength } from '../_store.js';
+import {
+  createUserRow,
+  defaultProfile,
+  findUserByEmail,
+  hashPassword,
+  toPublicUser,
+  validatePasswordStrength
+} from '../_store.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -28,16 +35,12 @@ export default async function handler(req, res) {
     const { salt, hash } = hashPassword(cleanPass);
     const profile = defaultProfile(cleanName, cleanEmail);
 
-    const { ok, data, status } = await supabaseFetch('cadence_users', {
-      method: 'POST',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({
-        email: cleanEmail,
-        name: cleanName,
-        password_hash: hash,
-        password_salt: salt,
-        profile
-      })
+    const { ok, data, status } = await createUserRow({
+      email: cleanEmail,
+      name: cleanName,
+      password_hash: hash,
+      password_salt: salt,
+      profile
     });
 
     if (!ok) return res.status(status).json({ error: data });

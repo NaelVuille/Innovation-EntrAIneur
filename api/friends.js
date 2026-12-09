@@ -1,21 +1,16 @@
 import {
+  fetchUsersByEmails as fetchUsersRowsByEmails,
   findUserByEmail,
   reconcileFriendLists,
-  supabaseFetch,
   toPublicUser,
   uniqueEmails,
   updateUserProfileRow
 } from './_store.js';
 
 async function fetchUsersByEmails(emails) {
-  const list = uniqueEmails(emails);
-  if (list.length === 0) return [];
-  const inClause = list.map((e) => `"${e.replace(/"/g, '')}"`).join(',');
-  const { ok, data } = await supabaseFetch(
-    `cadence_users?email=in.(${encodeURIComponent(inClause)})&select=name,email,profile`
-  );
-  if (!ok || !Array.isArray(data)) return [];
-  return data.map(toPublicUser);
+  const rows = await fetchUsersRowsByEmails(emails);
+  if (!Array.isArray(rows)) return [];
+  return rows.map(toPublicUser);
 }
 
 async function buildFriendsView(me) {

@@ -2,8 +2,21 @@ import crypto from 'node:crypto';
 import '../js/exercises-data.js';
 
 const TABLE = 'cadence_users';
+let tursoSchemaReady = false;
 
-function getConfig() {
+function getTursoConfig() {
+  const rawUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim();
+  const token = (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim();
+  if (!rawUrl || !token) return null;
+  const httpUrl = rawUrl
+    .replace(/^libsql:\/\//i, 'https://')
+    .replace(/^wss:\/\//i, 'https://')
+    .replace(/^ws:\/\//i, 'http://')
+    .replace(/\/+$/, '');
+  return { url: httpUrl, token };
+}
+
+function getSupabaseConfig() {
   const url = (
     process.env.SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -17,23 +30,130 @@ function getConfig() {
     process.env.SUPABASE_KEY ||
     ''
   ).trim();
-
-  const missing = [];
-  if (!url) missing.push('SUPABASE_URL');
-  if (!key) missing.push('SUPABASE_SERVICE_ROLE_KEY');
-  if (missing.length) {
-    throw new Error(`Variable(s) manquante(s) sur Vercel : ${missing.join(', ')}`);
-  }
+  if (!url || !key) return null;
   return { url, key };
 }
 
+function assertDbConfigured() {
+  const turso = getTursoConfig();
+  if (turso) return { kind: 'turso', ...turso };
+  const supa = getSupabaseConfig();
+  if (supa) return { kind: 'supabase', ...supa };
+  throw new Error('Variable(s) manquante(s) sur Vercel : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN');
+}
+
+function toTursoArg(val) {
+  if (val === null || val === undefined) return { type: 'null' };
+  if (typeof val === 'number') {
+    return Number.isInteger(val)
+      ? { type: 'integer', value: String(val) }
+      : { type: 'float', value: String(val) };
+  }
+  return { type: 'text', value: String(val) };
+}
+
+function parseTursoResult(resultItem) {
+  if (!resultItem || resultItem.type === 'error') {
+    throw new Error(resultItem?.error?.message || 'Erreur SQL Turso');
+  }
+  const resObj = resultItem.response?.result || {};
+  const cols = Array.isArray(resObj.cols) ? resObj.cols.map((c) => c.name) : [];
+  const rows = Array.isArray(resObj.rows) ? resObj.rows : [];
+  return rows.map((cells) => {
+    const obj = {};
+    cols.forEach((colName, idx) => {
+      const cell = cells[idx];
+      if (!cell || cell.type === 'null') {
+        obj[colName] = null;
+      } else if (cell.type === 'integer' || cell.type === 'float') {
+        obj[colName] = Number(cell.value);
+      } else {
+        obj[colName] = cell.value ?? null;
+      }
+    });
+    if (typeof obj.profile === 'string') {
+      try {
+        obj.profile = JSON.parse(obj.profile);
+      } catch {
+        obj.profile = {};
+      }
+    }
+    return obj;
+  });
+}
+
+async function tursoExecute(sql, args = []) {
+  const cfg = getTursoConfig();
+  if (!cfg) throw new Error('TURSO_DATABASE_URL / TURSO_AUTH_TOKEN manquantes');
+
+  const requests = [];
+  const includeSchema = !tursoSchemaReady;
+  if (includeSchema) {
+    requests.push({
+      type: 'execute',
+      stmt: {
+        sql: `CREATE TABLE IF NOT EXISTS ${TABLE} (email TEXT PRIMARY KEY, name TEXT NOT NULL, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, profile TEXT NOT NULL DEFAULT '{}')`
+      }
+    });
+  }
+  requests.push({
+    type: 'execute',
+    stmt: {
+      sql,
+      args: args.map(toTursoArg)
+    }
+  });
+  requests.push({ type: 'close' });
+
+  const res = await fetch(`${cfg.url}/v2/pipeline`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ requests })
+  });
+
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok || !data || !Array.isArray(data.results)) {
+    return {
+      ok: false,
+      status: res.status || 502,
+      error: data?.error || text || `Erreur HTTP Turso (${res.status})`,
+      rows: []
+    };
+  }
+
+  try {
+    if (includeSchema) {
+      parseTursoResult(data.results[0]);
+      tursoSchemaReady = true;
+    }
+    const targetResult = data.results[includeSchema ? 1 : 0];
+    const rows = parseTursoResult(targetResult);
+    return { ok: true, status: 200, rows };
+  } catch (err) {
+    return { ok: false, status: 400, error: err.message, rows: [] };
+  }
+}
+
 export async function supabaseFetch(path, options = {}) {
-  const { url, key } = getConfig();
-  const res = await fetch(`${url}/rest/v1/${path}`, {
+  const cfg = getSupabaseConfig();
+  if (!cfg) {
+    throw new Error('Configuration Supabase absente');
+  }
+  const res = await fetch(`${cfg.url}/rest/v1/${path}`, {
     ...options,
     headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
+      apikey: cfg.key,
+      Authorization: `Bearer ${cfg.key}`,
       'Content-Type': 'application/json',
       ...(options.headers || {})
     }
@@ -141,9 +261,44 @@ export function getExerciseVariantServer(exerciseId, physicalLevel) {
   };
 }
 
+export async function fetchUsersByEmails(emails) {
+  const list = uniqueEmails(emails);
+  if (list.length === 0) return [];
+  const db = assertDbConfigured();
+
+  if (db.kind === 'turso') {
+    const placeholders = list.map(() => '?').join(', ');
+    const res = await tursoExecute(
+      `SELECT name, email, profile FROM ${TABLE} WHERE email IN (${placeholders})`,
+      list
+    );
+    if (!res.ok) return null;
+    return res.rows;
+  }
+
+  const inClause = list.map((e) => `"${e.replace(/"/g, '')}"`).join(',');
+  const { ok, data } = await supabaseFetch(
+    `${TABLE}?email=in.(${encodeURIComponent(inClause)})&select=name,email,profile`
+  );
+  if (!ok || !Array.isArray(data)) return null;
+  return data;
+}
+
 export async function fetchExistingEmails(emails) {
   const list = uniqueEmails(emails);
   if (list.length === 0) return new Set();
+  const db = assertDbConfigured();
+
+  if (db.kind === 'turso') {
+    const placeholders = list.map(() => '?').join(', ');
+    const res = await tursoExecute(
+      `SELECT email FROM ${TABLE} WHERE email IN (${placeholders})`,
+      list
+    );
+    if (!res.ok) return null;
+    return new Set(res.rows.map((r) => String(r.email || '').trim().toLowerCase()));
+  }
+
   const inClause = list.map((e) => `"${e.replace(/"/g, '')}"`).join(',');
   const { ok, data } = await supabaseFetch(
     `${TABLE}?email=in.(${encodeURIComponent(inClause)})&select=email`
@@ -212,28 +367,121 @@ export function toPublicUser(row) {
 }
 
 export async function findUserByEmail(email) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail) return null;
+  const db = assertDbConfigured();
+
+  if (db.kind === 'turso') {
+    const res = await tursoExecute(
+      `SELECT email, name, password_hash, password_salt, profile FROM ${TABLE} WHERE email = ? LIMIT 1`,
+      [cleanEmail]
+    );
+    if (!res.ok) throw new Error(res.error || 'Erreur lecture Turso');
+    return res.rows[0] || null;
+  }
+
   const { ok, data } = await supabaseFetch(
-    `${TABLE}?email=eq.${encodeURIComponent(email)}&select=*&limit=1`
+    `${TABLE}?email=eq.${encodeURIComponent(cleanEmail)}&select=*&limit=1`
   );
   if (!ok || !Array.isArray(data) || data.length === 0) return null;
   return data[0];
 }
 
-export async function updateUserProfileRow(email, profile) {
-  const { ok, data, status } = await supabaseFetch(
-    `${TABLE}?email=eq.${encodeURIComponent(email)}`,
-    {
-      method: 'PATCH',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ name: profile.name, profile })
+export async function createUserRow({ email, name, password_hash, password_salt, profile }) {
+  const db = assertDbConfigured();
+
+  if (db.kind === 'turso') {
+    const res = await tursoExecute(
+      `INSERT INTO ${TABLE} (email, name, password_hash, password_salt, profile) VALUES (?, ?, ?, ?, ?)`,
+      [email, name, password_hash, password_salt, JSON.stringify(profile)]
+    );
+    if (!res.ok) {
+      return { ok: false, status: res.status || 500, data: res.error };
     }
-  );
-  return { ok, data, status };
+    return {
+      ok: true,
+      status: 201,
+      data: [{ email, name, password_hash, password_salt, profile }]
+    };
+  }
+
+  return supabaseFetch(TABLE, {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ email, name, password_hash, password_salt, profile })
+  });
+}
+
+export async function updateUserProfileRow(email, profile) {
+  const db = assertDbConfigured();
+
+  if (db.kind === 'turso') {
+    const res = await tursoExecute(
+      `UPDATE ${TABLE} SET name = ?, profile = ? WHERE email = ?`,
+      [profile.name, JSON.stringify(profile), email]
+    );
+    if (!res.ok) {
+      return { ok: false, status: res.status || 500, data: res.error };
+    }
+    return {
+      ok: true,
+      status: 200,
+      data: [{ email, name: profile.name, profile }]
+    };
+  }
+
+  return supabaseFetch(`${TABLE}?email=eq.${encodeURIComponent(email)}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ name: profile.name, profile })
+  });
+}
+
+async function pruneDeletedEmailFromRows(rows, cleanEmail) {
+  if (!Array.isArray(rows)) return;
+  const patches = rows
+    .map((row) => {
+      const p = row.profile || {};
+      const friends = uniqueEmails(p.friends);
+      const sent = uniqueEmails(p.friendRequestsSent);
+      const recv = uniqueEmails(p.friendRequestsReceived);
+      const touched =
+        friends.includes(cleanEmail) || sent.includes(cleanEmail) || recv.includes(cleanEmail);
+      if (!touched) return null;
+      return updateUserProfileRow(row.email, {
+        ...defaultProfile(row.name, row.email),
+        ...p,
+        name: row.name,
+        email: row.email,
+        friends: friends.filter((e) => e !== cleanEmail),
+        friendRequestsSent: sent.filter((e) => e !== cleanEmail),
+        friendRequestsReceived: recv.filter((e) => e !== cleanEmail)
+      });
+    })
+    .filter(Boolean);
+  await Promise.all(patches);
 }
 
 export async function deleteUserAccount(email) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail) return { ok: false, status: 400, data: 'E-mail requis' };
+  const db = assertDbConfigured();
+
+  if (db.kind === 'turso') {
+    const delRes = await tursoExecute(`DELETE FROM ${TABLE} WHERE email = ?`, [cleanEmail]);
+    if (!delRes.ok) {
+      return { ok: false, status: delRes.status || 500, data: delRes.error };
+    }
+
+    const listRes = await tursoExecute(
+      `SELECT name, email, profile FROM ${TABLE} WHERE profile LIKE ?`,
+      [`%${cleanEmail}%`]
+    );
+    if (listRes.ok) {
+      await pruneDeletedEmailFromRows(listRes.rows, cleanEmail);
+    }
+    return { ok: true, status: 200 };
+  }
 
   const delRes = await supabaseFetch(
     `${TABLE}?email=eq.${encodeURIComponent(cleanEmail)}`,
@@ -243,31 +491,9 @@ export async function deleteUserAccount(email) {
     return delRes;
   }
 
-  // Retire immédiatement l'utilisateur supprimé des listes d'amis et demandes en attente
   const listRes = await supabaseFetch(`${TABLE}?select=name,email,profile`);
-  if (listRes.ok && Array.isArray(listRes.data)) {
-    const patches = listRes.data
-      .map((row) => {
-        const p = row.profile || {};
-        const friends = uniqueEmails(p.friends);
-        const sent = uniqueEmails(p.friendRequestsSent);
-        const recv = uniqueEmails(p.friendRequestsReceived);
-        const touched =
-          friends.includes(cleanEmail) || sent.includes(cleanEmail) || recv.includes(cleanEmail);
-        if (!touched) return null;
-        return updateUserProfileRow(row.email, {
-          ...defaultProfile(row.name, row.email),
-          ...p,
-          name: row.name,
-          email: row.email,
-          friends: friends.filter((e) => e !== cleanEmail),
-          friendRequestsSent: sent.filter((e) => e !== cleanEmail),
-          friendRequestsReceived: recv.filter((e) => e !== cleanEmail)
-        });
-      })
-      .filter(Boolean);
-    await Promise.all(patches);
+  if (listRes.ok) {
+    await pruneDeletedEmailFromRows(listRes.data, cleanEmail);
   }
-
   return { ok: true, status: 200 };
 }
