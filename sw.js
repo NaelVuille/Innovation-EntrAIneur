@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cadence-ia-v46';
+const CACHE_NAME = 'cadence-ia-v47';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

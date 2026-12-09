@@ -35,7 +35,9 @@ export default async function handler(req, res) {
 
     const body = {
       text: text.slice(0, 400),
-      format: 'mp3'
+      format: 'mp3',
+      mp3_bitrate: 64,
+      latency: 'balanced'
     };
     if (voiceId) {
       body.reference_id = voiceId;

@@ -806,7 +806,7 @@ try {
       }
       if ($txt.Length -gt 400) { $txt = $txt.Substring(0, 400) }
 
-      $fishObj = [ordered]@{ text = $txt; format = "mp3" }
+      $fishObj = [ordered]@{ text = $txt; format = "mp3"; mp3_bitrate = 64; latency = "balanced" }
       $voiceId = if ($payload.voiceId) { "$($payload.voiceId)".Trim() } else { "$($envVars['FISH_AUDIO_VOICE_ID'])".Trim() }
       if (-not [string]::IsNullOrWhiteSpace($voiceId)) {
         $fishObj["reference_id"] = $voiceId

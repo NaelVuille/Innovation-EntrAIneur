@@ -28,6 +28,7 @@
   let aiCheckInFlight = false;
   let struggleCountInExercise = 0;
   let downgradeDismissedInExercise = false;
+  let lastSpokenFeedbackNorm = '';
   let voiceEnabled = true;
 
   let cameraStream = null;
@@ -557,6 +558,7 @@
     aiCheckInFlight = false;
     struggleCountInExercise = 0;
     downgradeDismissedInExercise = false;
+    lastSpokenFeedbackNorm = '';
     const downBanner = $('#coachDowngradeBanner');
     if (downBanner) {
       downBanner.hidden = true;
@@ -894,7 +896,18 @@
       });
 
       $('#aiFeedbackText').textContent = res.reply;
-      if (voiceEnabled && !exCompletedInSession && (res.ok || !isAutoLive)) {
+      const normReply = String(res.reply || '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
+      const shouldSpeak =
+        voiceEnabled &&
+        !exCompletedInSession &&
+        (res.ok || !isAutoLive) &&
+        (!isAutoLive || normReply !== lastSpokenFeedbackNorm);
+
+      if (shouldSpeak) {
+        lastSpokenFeedbackNorm = normReply;
         window.CadenceAI.speak(res.reply, currentUser?.voiceId);
       }
 
