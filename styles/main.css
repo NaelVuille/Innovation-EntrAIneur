@@ -1149,7 +1149,7 @@ h3 {
   background-color: var(--bg-page);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   z-index: 50;
 }
 
