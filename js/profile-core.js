@@ -512,6 +512,19 @@ window.CadenceCore = (() => {
     return { ok: true, friends, incoming, outgoing };
   }
 
+  async function fetchVoices() {
+    try {
+      const res = await fetch('./api/tts', { cache: 'no-store' });
+      const data = await res.json().catch(() => null);
+      if (res.ok && Array.isArray(data?.voices)) {
+        return data.voices;
+      }
+    } catch {
+      // Hors-ligne
+    }
+    return [{ id: 'default', name: 'Voix par défaut', voiceId: '' }];
+  }
+
   async function fetchFriends(email) {
     if (!email) return { ok: false, friends: [], incoming: [], outgoing: [] };
     try {
@@ -770,6 +783,7 @@ window.CadenceCore = (() => {
     startExerciseSession,
     completeExerciseSession,
     deleteAccount,
+    fetchVoices,
     fetchFriends,
     sendFriendAction,
     clearSession,

@@ -155,6 +155,9 @@ function To-PublicUser($u) {
     zone                   = if ($u.zone) { $u.zone } else { "dos" }
     autoCamera             = [bool]$u.autoCamera
     teasingCoach           = [bool]$u.teasingCoach
+    coachStyle             = if ($u.coachStyle) { "$($u.coachStyle)" } elseif ($u.teasingCoach) { "teasing" } else { "default" }
+    customCoachContext     = if ($u.customCoachContext) { "$($u.customCoachContext)" } else { "" }
+    voiceId                = if ($u.voiceId) { "$($u.voiceId)" } else { "" }
     lastActiveDate         = $u.lastActiveDate
     lastResetWeek          = $u.lastResetWeek
     completedTodayIds      = @($u.completedTodayIds)
@@ -726,6 +729,17 @@ try {
           if ($null -ne $payload.zone) { $u.zone = "$($payload.zone)" }
           if ($null -ne $payload.autoCamera) { $u | Add-Member -NotePropertyName autoCamera -NotePropertyValue ([bool]$payload.autoCamera) -Force }
           if ($null -ne $payload.teasingCoach) { $u | Add-Member -NotePropertyName teasingCoach -NotePropertyValue ([bool]$payload.teasingCoach) -Force }
+          if ($null -ne $payload.coachStyle -and @("default", "teasing", "custom") -contains "$($payload.coachStyle)") {
+            $u | Add-Member -NotePropertyName coachStyle -NotePropertyValue "$($payload.coachStyle)" -Force
+          }
+          if ($null -ne $payload.customCoachContext) {
+            $ctx = "$($payload.customCoachContext)".Trim()
+            if ($ctx.Length -gt 220) { $ctx = $ctx.Substring(0, 220) }
+            $u | Add-Member -NotePropertyName customCoachContext -NotePropertyValue $ctx -Force
+          }
+          if ($null -ne $payload.voiceId) {
+            $u | Add-Member -NotePropertyName voiceId -NotePropertyValue "$($payload.voiceId)".Trim() -Force
+          }
           [void](Reconcile-UserFriends $u $users)
           $users[$i] = $u
           $updatedUser = $u
@@ -770,6 +784,13 @@ try {
     }
 
     # --- RELAIS VOIX FISH AUDIO ---
+    if ($path -eq "/api/tts" -and $req.HttpMethod -eq "GET") {
+      $defaultVoiceId = "$($envVars['FISH_AUDIO_VOICE_ID'])".Trim()
+      $voicesList = @(@{ id = "default"; name = "Voix par défaut"; voiceId = $defaultVoiceId })
+      Send-Json $res 200 @{ ok = $true; voices = $voicesList }
+      continue
+    }
+
     if ($path -eq "/api/tts" -and $req.HttpMethod -eq "POST") {
       $fishKey = "$($envVars['FISH_AUDIO_API_KEY'])".Trim()
       if ([string]::IsNullOrWhiteSpace($fishKey) -or $fishKey.Contains("METTRE_VOTRE_CLE")) {
@@ -786,7 +807,7 @@ try {
       if ($txt.Length -gt 400) { $txt = $txt.Substring(0, 400) }
 
       $fishObj = [ordered]@{ text = $txt; format = "mp3" }
-      $voiceId = "$($envVars['FISH_AUDIO_VOICE_ID'])".Trim()
+      $voiceId = if ($payload.voiceId) { "$($payload.voiceId)".Trim() } else { "$($envVars['FISH_AUDIO_VOICE_ID'])".Trim() }
       if (-not [string]::IsNullOrWhiteSpace($voiceId)) {
         $fishObj["reference_id"] = $voiceId
       }

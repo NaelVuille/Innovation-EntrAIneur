@@ -163,6 +163,17 @@ export default async function handler(req, res) {
           typeof payload.teasingCoach === 'boolean'
             ? payload.teasingCoach
             : serverProfile.teasingCoach,
+        coachStyle: ['default', 'teasing', 'custom'].includes(payload.coachStyle)
+          ? payload.coachStyle
+          : serverProfile.coachStyle,
+        customCoachContext:
+          typeof payload.customCoachContext === 'string'
+            ? payload.customCoachContext.trim().slice(0, 220)
+            : serverProfile.customCoachContext,
+        voiceId:
+          typeof payload.voiceId === 'string'
+            ? payload.voiceId.trim().slice(0, 100)
+            : serverProfile.voiceId,
         assessmentCompleted:
           typeof payload.assessmentCompleted === 'boolean'
             ? payload.assessmentCompleted

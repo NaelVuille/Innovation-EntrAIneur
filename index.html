@@ -336,13 +336,26 @@
                   <input type="checkbox" id="toggleAutoCamera" class="toggle-switch" />
                 </label>
 
-                <label class="setting-toggle-row" for="toggleTeasingCoach">
-                  <span>
-                    <strong class="setting-toggle-title">Mode coach taquin</strong>
-                    <span class="setting-toggle-sub">Activé : style cru et taquin. Désactivé : coach bienveillant.</span>
-                  </span>
-                  <input type="checkbox" id="toggleTeasingCoach" class="toggle-switch" />
-                </label>
+                <div>
+                  <label for="selectCoachStyle" class="field-label">Personnalité du coach</label>
+                  <select id="selectCoachStyle" class="field-control">
+                    <option value="default">Par défaut (bienveillant)</option>
+                    <option value="teasing">Taquin (cru &amp; cash)</option>
+                    <option value="custom">Personnalisé</option>
+                  </select>
+                </div>
+
+                <div id="customCoachContextGroup" hidden>
+                  <label for="customCoachContext" class="field-label">Style personnalisé du coach</label>
+                  <input type="text" id="customCoachContext" class="field-control" maxlength="220" placeholder="Ex : Coach sportif calme, positif et très précis" />
+                </div>
+
+                <div>
+                  <label for="selectCoachVoice" class="field-label">Voix du coach</label>
+                  <select id="selectCoachVoice" class="field-control">
+                    <option value="">Voix par défaut</option>
+                  </select>
+                </div>
               </div>
 
               <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.65rem;">

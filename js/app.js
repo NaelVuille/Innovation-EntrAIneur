@@ -711,7 +711,7 @@
 
     if (isFreshStart && voiceEnabled && activeExercise) {
       const variant = getUserVariant(activeExercise);
-      window.CadenceAI.speak(`${variant.title}. ${variant.instructions}`);
+      window.CadenceAI.speak(`${variant.title}. ${variant.instructions}`, currentUser?.voiceId);
     }
 
     startExInterval();
@@ -750,7 +750,8 @@
     $('#aiFeedbackText').textContent = doneMsg;
     if (voiceEnabled) {
       window.CadenceAI.speak(
-        res.alreadyCompleted ? 'Exercice refait, bien joué !' : `Bravo ${currentUser.name}, séance validée !`
+        res.alreadyCompleted ? 'Exercice refait, bien joué !' : `Bravo ${currentUser.name}, séance validée !`,
+        currentUser?.voiceId
       );
     }
 
@@ -847,12 +848,14 @@
         instructions: variant.instructions,
         imageBase64: frame,
         liveCheck: isAutoLive === true,
+        coachStyle: currentUser?.coachStyle || (currentUser?.teasingCoach ? 'teasing' : 'default'),
+        customCoachContext: currentUser?.customCoachContext || '',
         teasing: Boolean(currentUser?.teasingCoach)
       });
 
       $('#aiFeedbackText').textContent = res.reply;
       if (voiceEnabled && !exCompletedInSession && (res.ok || !isAutoLive)) {
-        window.CadenceAI.speak(res.reply);
+        window.CadenceAI.speak(res.reply, currentUser?.voiceId);
       }
 
       if (res.ok && res.struggling && !downgradeDismissedInExercise && currentUser && activeExercise) {
@@ -1114,9 +1117,22 @@
     if (autoCamToggle) {
       autoCamToggle.checked = Boolean(currentUser.autoCamera);
     }
-    const teasingToggle = $('#toggleTeasingCoach');
-    if (teasingToggle) {
-      teasingToggle.checked = Boolean(currentUser.teasingCoach);
+    const styleSel = $('#selectCoachStyle');
+    const customGroup = $('#customCoachContextGroup');
+    const customInput = $('#customCoachContext');
+    const activeStyle = currentUser.coachStyle || (currentUser.teasingCoach ? 'teasing' : 'default');
+    if (styleSel) styleSel.value = activeStyle;
+    if (customGroup) customGroup.hidden = activeStyle !== 'custom';
+    if (customInput) customInput.value = currentUser.customCoachContext || '';
+
+    const voiceSel = $('#selectCoachVoice');
+    if (voiceSel) {
+      core.fetchVoices().then((voices) => {
+        voiceSel.innerHTML = voices
+          .map((v) => `<option value="${esc(v.voiceId || '')}">${esc(v.name || 'Voix')}</option>`)
+          .join('');
+        voiceSel.value = currentUser?.voiceId || '';
+      });
     }
 
     core.renderAssessmentForm(
@@ -1282,9 +1298,23 @@
       currentUser.autoCamera = Boolean(e.target.checked);
       await core.persistUser(currentUser);
     });
-    $('#toggleTeasingCoach')?.addEventListener('change', async (e) => {
+    $('#selectCoachStyle')?.addEventListener('change', async (e) => {
       if (!currentUser) return;
-      currentUser.teasingCoach = Boolean(e.target.checked);
+      const val = e.target.value;
+      currentUser.coachStyle = val;
+      currentUser.teasingCoach = val === 'teasing';
+      const customGroup = $('#customCoachContextGroup');
+      if (customGroup) customGroup.hidden = val !== 'custom';
+      await core.persistUser(currentUser);
+    });
+    $('#customCoachContext')?.addEventListener('change', async (e) => {
+      if (!currentUser) return;
+      currentUser.customCoachContext = e.target.value.trim().slice(0, 220);
+      await core.persistUser(currentUser);
+    });
+    $('#selectCoachVoice')?.addEventListener('change', async (e) => {
+      if (!currentUser) return;
+      currentUser.voiceId = e.target.value;
       await core.persistUser(currentUser);
     });
     $('#btnStartExercise').addEventListener('click', toggleExerciseTimer);

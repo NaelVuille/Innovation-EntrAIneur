@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import '../js/exercises-data.js';
 
 const TABLE = 'cadence_users';
+const VOICES_TABLE = 'cadence_voices';
 let tursoSchemaReady = false;
 
 function getTursoConfig() {
@@ -95,6 +96,12 @@ async function tursoExecute(sql, args = []) {
         sql: `CREATE TABLE IF NOT EXISTS ${TABLE} (email TEXT PRIMARY KEY, name TEXT NOT NULL, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, profile TEXT NOT NULL DEFAULT '{}')`
       }
     });
+    requests.push({
+      type: 'execute',
+      stmt: {
+        sql: `CREATE TABLE IF NOT EXISTS ${VOICES_TABLE} (id TEXT PRIMARY KEY, name TEXT NOT NULL, voice_id TEXT NOT NULL)`
+      }
+    });
   }
   requests.push({
     type: 'execute',
@@ -134,9 +141,10 @@ async function tursoExecute(sql, args = []) {
   try {
     if (includeSchema) {
       parseTursoResult(data.results[0]);
+      parseTursoResult(data.results[1]);
       tursoSchemaReady = true;
     }
-    const targetResult = data.results[includeSchema ? 1 : 0];
+    const targetResult = data.results[includeSchema ? 2 : 0];
     const rows = parseTursoResult(targetResult);
     return { ok: true, status: 200, rows };
   } catch (err) {
@@ -280,6 +288,9 @@ export function defaultProfile(name, email) {
     zone: 'dos',
     autoCamera: false,
     teasingCoach: false,
+    coachStyle: 'default',
+    customCoachContext: '',
+    voiceId: '',
     lastActiveDate: new Date().toISOString().slice(0, 10),
     lastResetWeek: getWeekStartDateStr(),
     completedTodayIds: [],
@@ -551,4 +562,25 @@ export async function deleteUserAccount(email) {
     await pruneDeletedEmailFromRows(listRes.data, cleanEmail);
   }
   return { ok: true, status: 200 };
+}
+
+export async function listVoices() {
+  const fallback = [{ id: 'default', name: 'Voix par défaut', voiceId: '' }];
+  const turso = getTursoConfig();
+  if (!turso) return fallback;
+
+  const res = await tursoExecute(`SELECT id, name, voice_id FROM ${VOICES_TABLE} ORDER BY name ASC`);
+  if (!res.ok) return fallback;
+  if (res.rows.length === 0) {
+    await tursoExecute(
+      `INSERT OR IGNORE INTO ${VOICES_TABLE} (id, name, voice_id) VALUES (?, ?, ?)`,
+      ['default', 'Voix par défaut', '']
+    );
+    return fallback;
+  }
+  return res.rows.map((r) => ({
+    id: String(r.id || r.voice_id || 'default'),
+    name: String(r.name || 'Voix'),
+    voiceId: String(r.voice_id || '')
+  }));
 }
