@@ -66,13 +66,53 @@
     }
   }
 
-  function notifyUser(title, body) {
+  function requestNotificationPermission() {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+
+  function showSystemNotification(title, body) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = {
+      body,
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: 'entraineur-timer',
+      renotify: true
+    };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) => {
+          if (reg && typeof reg.showNotification === 'function') {
+            return reg.showNotification(title, opts);
+          }
+          new Notification(title, opts);
+        })
+        .catch(() => {
+          try {
+            new Notification(title, opts);
+          } catch {
+            // Ignoré
+          }
+        });
+      return;
+    }
+    try {
+      new Notification(title, opts);
+    } catch {
+      // Ignoré
+    }
+  }
+
+  function notifyUser(title, body, onlyWhenInactive = true) {
     playChime();
     if ('vibrate' in navigator) {
       navigator.vibrate([120, 80, 120]);
     }
-    if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification(title, { body, icon: './icons/icon-192.png' });
+    const isInactive = document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
+    if (!onlyWhenInactive || isInactive) {
+      showSystemNotification(title, body);
     }
   }
 
@@ -400,9 +440,7 @@
       return;
     }
 
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission().catch(() => {});
-    }
+    requestNotificationPermission();
 
     sitRunning = true;
     sitEndAt = Date.now() + sitRemainingSec * 1000;
@@ -696,6 +734,8 @@
       saveTimerState();
       return;
     }
+
+    requestNotificationPermission();
 
     const isFreshStart = exElapsedSec === 0;
     exRunning = true;
