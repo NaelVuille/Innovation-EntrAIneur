@@ -873,6 +873,19 @@
   }
 
   function renderFriendsView(data) {
+    const resetEl = $('#socialLastResetLabel');
+    if (resetEl) {
+      const weekStr = currentUser?.lastResetWeek;
+      const d = weekStr ? new Date(`${weekStr}T00:00:00Z`) : new Date();
+      const fmt = new Intl.DateTimeFormat('fr-FR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'UTC'
+      }).format(d);
+      resetEl.textContent = `Dernier reset : ${fmt} (chaque lundi)`;
+    }
+
     const friends = Array.isArray(data?.friends) && data.friends.length
       ? data.friends
       : [{ name: currentUser.name, email: currentUser.email, points: currentUser.points, isUser: true }];
