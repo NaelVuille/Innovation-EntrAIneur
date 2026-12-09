@@ -49,16 +49,33 @@ window.CadenceAI = (() => {
 
   function getZoneCameraGuidance(zoneId, instructions) {
     const lower = String(instructions || '').toLowerCase();
+    const isAlternating = /alternez|cycles|répétitions|puis|chaque côté|droite|gauche|pouce|lointain|clignements/.test(lower);
+    const alternatingNote = isAlternating
+      ? " IMPORTANT : cet exercice alterne plusieurs phases/répétitions. Une photo ne montre qu'un instant T : si la personne est clairement dans l'une des phases (ex. regarde son pouce OU regarde au loin, tête à gauche OU à droite), c'est NORMAL, ne lui demande pas de faire l'autre phase et valide !"
+      : '';
+
     if (zoneId === 'yeux') {
-      return "Contexte webcam : c'est un exercice des YEUX. Voir uniquement le visage, les yeux et les épaules face caméra est le cadrage normal et suffisant ! Ne demande jamais de voir le reste du corps. Valide franchement si la personne est bien là, détendue, et suit la consigne (regard au loin/pouce/yeux fermés sans plisser le front).";
+      return (
+        "Contexte webcam : c'est un exercice des YEUX. Voir uniquement le visage, les yeux et les épaules face caméra est le cadrage normal et suffisant ! Ne demande jamais de voir le reste du corps. Valide franchement si la personne est bien là, détendue, et suit la consigne (regard au loin/pouce/yeux fermés sans plisser le front)." +
+        alternatingNote
+      );
     }
     if (zoneId === 'dos') {
       if (lower.includes('debout') || lower.includes('mur') || lower.includes('derrière')) {
-        return "Contexte webcam : l'exercice demande un mouvement debout ou du dos/bras ; valide si les épaules/bras visibles respectent l'alignement, sinon corrige ou demande juste de reculer d'un pas si hors champ.";
+        return (
+          "Contexte webcam : l'exercice demande un mouvement debout ou du dos/bras ; valide si les épaules/bras visibles respectent l'alignement, sinon corrige ou demande juste de reculer d'un pas si hors champ." +
+          alternatingNote
+        );
       }
-      return "Contexte webcam : exercice nuque/épaules réalisable assis. Voir la tête, le cou et les épaules suffit amplement pour juger et valider.";
+      return (
+        "Contexte webcam : exercice nuque/épaules réalisable assis. Voir la tête, le cou et les épaules suffit amplement pour juger et valider." +
+        alternatingNote
+      );
     }
-    return "Contexte webcam : si la consigne exige de voir les jambes ou les pieds et que seul le buste est visible, signale gentiment de reculer ; sinon juge honnêtement ce qui est visible sans inventer de faute.";
+    return (
+      "Contexte webcam : si la consigne exige de voir les jambes ou les pieds et que seul le buste est visible, signale gentiment de reculer ; sinon juge honnêtement ce qui est visible sans inventer de faute." +
+      alternatingNote
+    );
   }
 
   function buildPersonaInstruction(coachStyle, customCoachContext) {
