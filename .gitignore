@@ -4,3 +4,4 @@ data/users.json
 .DS_Store
 *.pptx
 ~$*.pptx
+*.pdf
