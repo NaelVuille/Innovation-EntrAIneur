@@ -74,7 +74,11 @@ window.CadenceAI = (() => {
         : "Tu es un coach posture bienveillant et direct à l'oral (zéro ton hautain, zéro phrase de robot). Donne 1 repère clair et encourageant pour réussir cet exercice sans caméra. MAX 12 MOTS, sans markdown.";
 
     const prompt = imageBase64
-      ? `Exercice : "${exerciseTitle}" (${exerciseZone}). Consigne : ${instructions}. Dis ce qu'il en est honnêtement d'après l'image.`
+      ? [
+          `EXERCICE ACTUEL : "${exerciseTitle}" (catégorie : ${exerciseZone}).`,
+          `CE QUI EST DEMANDÉ : ${instructions}`,
+          `CONSIGNE D'ANALYSE : Vérifie uniquement par rapport à CET exercice précis. Regarde la posture réelle sur l'image (tête, nuque, épaules, dos, regard/yeux selon l'exercice) et juge justement : si c'est bien réalisé sur ce qui est visible, valide-le ; sinon corrige précisément le point qui ne correspond pas à la consigne.`
+        ].join('\n')
       : `Exercice sans caméra : "${exerciseTitle}" (${exerciseZone}). Consigne : ${instructions}.`;
 
     return callCoachEndpoint({

@@ -856,8 +856,8 @@ try {
           @{ role = "system"; content = "$($payload.systemPrompt)" },
           @{ role = "user"; content = $userContent }
         )
-        max_tokens = 90
-        temperature = 0.45
+        max_tokens = 120
+        temperature = 0.25
         chat_template_kwargs = @{ enable_thinking = $false }
       } | ConvertTo-Json -Depth 10
 
