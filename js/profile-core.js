@@ -659,6 +659,20 @@ window.CadenceCore = (() => {
     return null;
   }
 
+  function stepCategoryScore(user, zone, delta) {
+    const meta = CATEGORY_META[zone];
+    if (!meta || !user) return false;
+    const q = ASSESSMENT_QUESTIONS.find((item) => item.id === meta.questionId);
+    const currentScore = getQuestionScore(user.assessmentAnswers, meta.questionId);
+    const targetScore = Math.max(0, Math.min(5, currentScore + delta));
+    if (targetScore === currentScore) return false;
+    const nextOpt = q?.options.find((o) => o.score === targetScore);
+    if (!nextOpt) return false;
+    user.assessmentAnswers = { ...(user.assessmentAnswers || {}), [meta.questionId]: nextOpt.value };
+    user.physicalLevel = computePhysicalLevel(user.assessmentAnswers);
+    return true;
+  }
+
   function applyCategoryUpgrade(user, zone, accepted) {
     const meta = CATEGORY_META[zone];
     if (!meta || !user) return;
@@ -672,17 +686,33 @@ window.CadenceCore = (() => {
     const currentPts = Number(user.categoryPoints[zone] || 0);
 
     if (accepted) {
-      const q = ASSESSMENT_QUESTIONS.find((item) => item.id === meta.questionId);
-      const currentScore = getQuestionScore(user.assessmentAnswers, meta.questionId);
-      const nextOpt = q?.options.find((o) => o.score === Math.min(5, currentScore + 1));
-      if (nextOpt) {
-        user.assessmentAnswers = { ...(user.assessmentAnswers || {}), [meta.questionId]: nextOpt.value };
-        user.physicalLevel = computePhysicalLevel(user.assessmentAnswers);
-      }
+      stepCategoryScore(user, zone, 1);
       user.categoryThresholds[zone] = currentPts + 80;
     } else {
       user.categoryThresholds[zone] = currentPts + 60;
     }
+  }
+
+  function getCategoryDowngradeProposal(user, zone) {
+    if (!user || !hasAssignedEstimation(user)) return null;
+    const meta = CATEGORY_META[zone];
+    if (!meta) return null;
+    const currentScore = getQuestionScore(user.assessmentAnswers, meta.questionId);
+    if (currentScore <= 0) return null;
+    const q = ASSESSMENT_QUESTIONS.find((item) => item.id === meta.questionId);
+    const prevOpt = q?.options.find((o) => o.score === currentScore - 1);
+    return {
+      zone,
+      label: meta.label,
+      questionId: meta.questionId,
+      currentScore,
+      nextScore: currentScore - 1,
+      nextOptionTitle: prevOpt ? prevOpt.title : ''
+    };
+  }
+
+  function applyCategoryDowngrade(user, zone) {
+    return stepCategoryScore(user, zone, -1);
   }
 
   function renderAssessmentForm(formEl, currentAnswers, submitLabel, onSubmit) {
@@ -748,6 +778,8 @@ window.CadenceCore = (() => {
     getPriorityZone,
     getPendingCategoryUpgrade,
     applyCategoryUpgrade,
+    getCategoryDowngradeProposal,
+    applyCategoryDowngrade,
     normalizeUserProgress,
     renderAssessmentForm
   };

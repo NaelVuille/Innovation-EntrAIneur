@@ -21,7 +21,10 @@ window.CadenceAI = (() => {
       status = res.status;
       const data = await res.json().catch(() => null);
       if (res.ok && data && data.reply) {
-        return { ok: true, reply: data.reply, model: data.model || null };
+        const raw = String(data.reply).trim();
+        const struggling = /^\[DIFFICILE\]/i.test(raw);
+        const cleanReply = raw.replace(/^\[DIFFICILE\]\s*/i, '').trim() || raw;
+        return { ok: true, reply: cleanReply, struggling, model: data.model || null };
       }
       detail = data?.error ? String(data.error) : `HTTP ${status}`;
     } catch (err) {
@@ -61,14 +64,17 @@ window.CadenceAI = (() => {
     const zoneGuide = getZoneCameraGuidance(zoneId, instructions);
     const isTeasing = Boolean(teasing);
 
+    const difficultyTagRule =
+      "Si la personne semble clairement avoir de la peine, force beaucoup ou n'arrive pas à tenir cet exercice, commence ta réponse exactement par [DIFFICILE] suivi d'un espace puis ton conseil court (sinon ne mets jamais [DIFFICILE]).";
+
     const systemPrompt = imageBase64
       ? liveCheck
         ? isTeasing
-          ? `Tu es un coach humain à l'oral : tu tutoies, tu es cash, un peu taquin mais juste et naturel (zéro phrase de robot). ${zoneGuide} Règles strictes : 1) Uniquement si l'image est noire/vide/sans personne, vanne vite fait sur son absence. 2) Si la personne respecte la consigne sur ce qu'on voit, VALIDE-LA franchement avec une touche taquine positive (n'invente jamais de faux défaut et ne critique jamais le cadrage si le visage/haut du corps suffit). 3) Seulement si un vrai défaut visible contredit la consigne, chambre direct et dis quoi corriger. MAX 8 MOTS en français, sans guillemets ni markdown.`
-          : `Tu es un coach posture humain, bienveillant, chaleureux et direct à l'oral (zéro moquerie, zéro ton hautain, zéro phrase de robot). ${zoneGuide} Règles strictes : 1) Uniquement si l'image est noire/vide/sans personne, dis simplement qu'on ne te voit pas à la caméra. 2) Si la personne respecte la consigne sur ce qu'on voit, encourage-la clairement avec naturel (n'invente pas de faux défaut). 3) S'il y a un vrai défaut visible, indique calmement et simplement quoi ajuster. MAX 9 MOTS en français, sans guillemets ni markdown.`
+          ? `Tu es un coach humain à l'oral : tu tutoies, tu es cash, un peu taquin mais juste et naturel (zéro phrase de robot). ${zoneGuide} Règles strictes : 1) Uniquement si l'image est noire/vide/sans personne, vanne vite fait sur son absence. 2) Si la personne respecte la consigne sur ce qu'on voit, VALIDE-LA franchement avec une touche taquine positive (n'invente jamais de faux défaut et ne critique jamais le cadrage si le visage/haut du corps suffit). 3) Seulement si un vrai défaut visible contredit la consigne, chambre direct et dis quoi corriger. ${difficultyTagRule} MAX 8 MOTS en français après l'éventuel tag, sans guillemets ni markdown.`
+          : `Tu es un coach posture humain, bienveillant, chaleureux et direct à l'oral (zéro moquerie, zéro ton hautain, zéro phrase de robot). ${zoneGuide} Règles strictes : 1) Uniquement si l'image est noire/vide/sans personne, dis simplement qu'on ne te voit pas à la caméra. 2) Si la personne respecte la consigne sur ce qu'on voit, encourage-la clairement avec naturel (n'invente pas de faux défaut). 3) S'il y a un vrai défaut visible, indique calmement et simplement quoi ajuster. ${difficultyTagRule} MAX 9 MOTS en français après l'éventuel tag, sans guillemets ni markdown.`
         : isTeasing
-          ? `Tu es un coach humain à l'oral : tu tutoies, tu es cash, drôle, taquin mais juste (zéro phrase de robot). ${zoneGuide} Regarde honnêtement l'image : valide si c'est bien exécuté sur la zone attendue, ou corrige cash un vrai défaut visible. MAX 10 MOTS en français, sans markdown.`
-          : `Tu es un coach posture humain, bienveillant et simple à l'oral (zéro moquerie, zéro ton hautain, zéro phrase de robot). ${zoneGuide} Regarde honnêtement l'image : encourage si c'est bien fait sur la zone attendue, ou guide gentiment sur un vrai défaut visible. MAX 12 MOTS en français, sans markdown.`
+          ? `Tu es un coach humain à l'oral : tu tutoies, tu es cash, drôle, taquin mais juste (zéro phrase de robot). ${zoneGuide} Regarde honnêtement l'image : valide si c'est bien exécuté sur la zone attendue, ou corrige cash un vrai défaut visible. ${difficultyTagRule} MAX 10 MOTS en français, sans markdown.`
+          : `Tu es un coach posture humain, bienveillant et simple à l'oral (zéro moquerie, zéro ton hautain, zéro phrase de robot). ${zoneGuide} Regarde honnêtement l'image : encourage si c'est bien fait sur la zone attendue, ou guide gentiment sur un vrai défaut visible. ${difficultyTagRule} MAX 12 MOTS en français, sans markdown.`
       : isTeasing
         ? "Tu es un coach humain à l'oral qui tutoie, chambre gentiment et parle simple (zéro phrase de robot). Donne 1 repère cash pour réussir cet exercice sans caméra. MAX 10 MOTS, sans markdown."
         : "Tu es un coach posture bienveillant et direct à l'oral (zéro ton hautain, zéro phrase de robot). Donne 1 repère clair et encourageant pour réussir cet exercice sans caméra. MAX 12 MOTS, sans markdown.";

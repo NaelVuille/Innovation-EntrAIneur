@@ -26,6 +26,8 @@
   let activeViewId = 'view-today';
   let timersReady = false;
   let aiCheckInFlight = false;
+  let struggleCountInExercise = 0;
+  let downgradeDismissedInExercise = false;
   let voiceEnabled = true;
 
   let cameraStream = null;
@@ -515,6 +517,13 @@
     exCompletedInSession = false;
     exElapsedSec = 0;
     aiCheckInFlight = false;
+    struggleCountInExercise = 0;
+    downgradeDismissedInExercise = false;
+    const downBanner = $('#coachDowngradeBanner');
+    if (downBanner) {
+      downBanner.hidden = true;
+      downBanner.innerHTML = '';
+    }
     activeExercise = ex;
     const variant = getUserVariant(ex);
     exRemainingSec = variant.durationSec;
@@ -845,11 +854,61 @@
       if (voiceEnabled && !exCompletedInSession && (res.ok || !isAutoLive)) {
         window.CadenceAI.speak(res.reply);
       }
+
+      if (res.ok && res.struggling && !downgradeDismissedInExercise && currentUser && activeExercise) {
+        struggleCountInExercise += 1;
+        if (!isAutoLive || struggleCountInExercise >= 2) {
+          const proposal = core.getCategoryDowngradeProposal(currentUser, activeExercise.zone);
+          if (proposal) {
+            renderCoachDowngradeBanner(proposal);
+          }
+        }
+      }
     } finally {
       box.classList.remove('is-loading');
       aiCheckInFlight = false;
       updateLiveCheckLabel();
     }
+  }
+
+  function renderCoachDowngradeBanner(proposal) {
+    const el = $('#coachDowngradeBanner');
+    if (!el || !proposal) return;
+    el.hidden = false;
+    el.innerHTML = `
+      <div>
+        <span class="meta-label" style="color: var(--danger);">Exercice difficile · ${esc(proposal.label)}</span>
+        <p style="margin-top: 0.3rem; font-weight: 600;">
+          L’IA remarque que vous avez de la peine sur cet exercice. Voulez-vous descendre d’un niveau dans cette catégorie (${proposal.currentScore}/5 → ${proposal.nextScore}/5 : « ${esc(proposal.nextOptionTitle)} ») ?
+        </p>
+      </div>
+      <div class="upgrade-actions">
+        <button type="button" class="btn btn-primary js-downgrade-yes">Oui, descendre (-1)</button>
+        <button type="button" class="btn js-downgrade-no">Non, garder ce niveau</button>
+      </div>
+    `;
+
+    el.querySelector('.js-downgrade-yes')?.addEventListener('click', async () => {
+      if (!core.applyCategoryDowngrade(currentUser, proposal.zone)) return;
+      struggleCountInExercise = 0;
+      downgradeDismissedInExercise = false;
+      el.hidden = true;
+      el.innerHTML = '';
+      await core.persistUser(currentUser);
+      const nextId = activeExercise?.id;
+      syncUserInterface();
+      const adapted = EXERCISES.find((e) => e.id === nextId);
+      if (adapted) {
+        selectExercise(adapted);
+      }
+      notifyUser('Niveau adapté', `${proposal.label} abaissé de -1 point.`);
+    });
+
+    el.querySelector('.js-downgrade-no')?.addEventListener('click', () => {
+      downgradeDismissedInExercise = true;
+      el.hidden = true;
+      el.innerHTML = '';
+    });
   }
 
   function toggleVoice() {
