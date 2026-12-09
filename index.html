@@ -352,9 +352,12 @@
 
                 <div>
                   <label for="selectCoachVoice" class="field-label">Voix du coach</label>
-                  <select id="selectCoachVoice" class="field-control">
-                    <option value="">Voix par défaut</option>
-                  </select>
+                  <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <select id="selectCoachVoice" class="field-control" style="flex: 1;">
+                      <option value="">Voix par défaut</option>
+                    </select>
+                    <button type="button" class="btn btn-compact" id="btnTestCoachVoice">Tester</button>
+                  </div>
                 </div>
               </div>
 

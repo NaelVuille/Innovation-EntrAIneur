@@ -6,6 +6,7 @@ window.CadenceAI = (() => {
   let currentAudio = null;
   let currentObjectUrl = null;
   let ttsAbort = null;
+  const sampleAudioCache = new Map();
 
   async function callCoachEndpoint(payload) {
     let status = 0;
@@ -138,6 +139,50 @@ window.CadenceAI = (() => {
     window.speechSynthesis.speak(utter);
   }
 
+  async function playBlob(blob, fallbackText) {
+    currentObjectUrl = URL.createObjectURL(blob);
+    currentAudio = new Audio(currentObjectUrl);
+    currentAudio.onended = () => {
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = null;
+      }
+    };
+    await currentAudio.play().catch(() => {
+      speakWithBrowserFallback(fallbackText);
+    });
+  }
+
+  async function speakSample(voiceId = '') {
+    const cleanVoiceId = String(voiceId || '').trim();
+    const sampleText = 'Ceci est la voix du coach';
+    stopSpeaking();
+
+    if (sampleAudioCache.has(cleanVoiceId)) {
+      await playBlob(sampleAudioCache.get(cleanVoiceId), sampleText);
+      return;
+    }
+
+    ttsAbort = new AbortController();
+    try {
+      const res = await fetch(`./api/tts?sample=1&voiceId=${encodeURIComponent(cleanVoiceId)}`, {
+        signal: ttsAbort.signal
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        if (blob && blob.size > 0) {
+          sampleAudioCache.set(cleanVoiceId, blob);
+          await playBlob(blob, sampleText);
+          return;
+        }
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+
+    speakWithBrowserFallback(sampleText);
+  }
+
   async function speak(text, voiceId = '') {
     const cleanText = String(text || '').trim();
     if (!cleanText) return;
@@ -156,17 +201,7 @@ window.CadenceAI = (() => {
       if (res.ok) {
         const blob = await res.blob();
         if (blob && blob.size > 0) {
-          currentObjectUrl = URL.createObjectURL(blob);
-          currentAudio = new Audio(currentObjectUrl);
-          currentAudio.onended = () => {
-            if (currentObjectUrl) {
-              URL.revokeObjectURL(currentObjectUrl);
-              currentObjectUrl = null;
-            }
-          };
-          await currentAudio.play().catch(() => {
-            speakWithBrowserFallback(cleanText);
-          });
+          await playBlob(blob, cleanText);
           return;
         }
       }
@@ -177,5 +212,5 @@ window.CadenceAI = (() => {
     speakWithBrowserFallback(cleanText);
   }
 
-  return { analyzePosture, speak, stopSpeaking };
+  return { analyzePosture, speak, speakSample, stopSpeaking };
 })();

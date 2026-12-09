@@ -1317,6 +1317,19 @@
       currentUser.voiceId = e.target.value;
       await core.persistUser(currentUser);
     });
+    $('#btnTestCoachVoice')?.addEventListener('click', async () => {
+      const btn = $('#btnTestCoachVoice');
+      const voiceId = $('#selectCoachVoice')?.value || '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Lecture…';
+      }
+      await window.CadenceAI.speakSample(voiceId);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Tester';
+      }
+    });
     $('#btnStartExercise').addEventListener('click', toggleExerciseTimer);
     $('#btnAnalyzePosture').addEventListener('click', () => handleAnalyzePosture(false));
     $('#btnToggleVoice').addEventListener('click', toggleVoice);
