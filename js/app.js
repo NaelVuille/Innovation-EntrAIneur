@@ -91,11 +91,22 @@
     });
   }
 
+  function setPasswordVisibility(visible) {
+    const pwdInput = $('#authPassword');
+    const eyeBtn = $('#btnTogglePasswordView');
+    if (!pwdInput || !eyeBtn) return;
+    pwdInput.type = visible ? 'text' : 'password';
+    eyeBtn.setAttribute('aria-pressed', String(visible));
+    eyeBtn.setAttribute('aria-label', visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+  }
+
   function setAuthMode(mode) {
     authMode = mode;
     const isEmail = mode === 'email';
     const isLogin = mode === 'login';
     const isReg = mode === 'register';
+
+    setPasswordVisibility(false);
 
     $('#emailFieldGroup').hidden = !isEmail;
     $('#authEmail').required = isEmail;
@@ -1120,6 +1131,11 @@
     $('#btnChangeEmail')?.addEventListener('click', () => {
       setAuthMode('email');
       $('#authEmail')?.focus();
+    });
+    $('#btnTogglePasswordView')?.addEventListener('click', () => {
+      const pwdInput = $('#authPassword');
+      if (!pwdInput) return;
+      setPasswordVisibility(pwdInput.type === 'password');
     });
     $('#authPassword').addEventListener('input', updatePasswordRulesUI);
     $('#authEmail').addEventListener('input', updatePasswordRulesUI);

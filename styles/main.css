@@ -421,6 +421,46 @@ h3 {
   border-color: var(--accent);
 }
 
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap .field-control {
+  padding-right: 2.75rem;
+}
+
+.password-eye-btn {
+  position: absolute;
+  right: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 150ms var(--ease), background-color 150ms var(--ease);
+}
+
+.password-eye-btn:hover {
+  color: var(--ink);
+  background-color: rgba(28, 33, 27, 0.06);
+}
+
+.password-eye-btn .icon-eye-off,
+.password-eye-btn[aria-pressed="true"] .icon-eye-open {
+  display: none;
+}
+
+.password-eye-btn[aria-pressed="true"] .icon-eye-off {
+  display: block;
+}
+
 .form-error {
   font-size: 0.86rem;
   font-weight: 600;
