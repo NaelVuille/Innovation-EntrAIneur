@@ -164,20 +164,27 @@ window.CadenceAI = (() => {
     }
 
     ttsAbort = new AbortController();
-    try {
-      const res = await fetch(`./api/tts?sample=1&voiceId=${encodeURIComponent(cleanVoiceId)}`, {
-        signal: ttsAbort.signal
-      });
-      if (res.ok) {
-        const blob = await res.blob();
-        if (blob && blob.size > 0) {
-          sampleAudioCache.set(cleanVoiceId, blob);
-          await playBlob(blob, sampleText);
-          return;
+    const urls = cleanVoiceId
+      ? [
+          `./audio/voices/${encodeURIComponent(cleanVoiceId)}.mp3`,
+          `./api/tts?sample=1&voiceId=${encodeURIComponent(cleanVoiceId)}`
+        ]
+      : [`./api/tts?sample=1`];
+
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { signal: ttsAbort.signal });
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob && blob.size > 0) {
+            sampleAudioCache.set(cleanVoiceId, blob);
+            await playBlob(blob, sampleText);
+            return;
+          }
         }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
       }
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
     }
 
     speakWithBrowserFallback(sampleText);
