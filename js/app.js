@@ -30,6 +30,8 @@
   let downgradeDismissedInExercise = false;
   let lastSpokenFeedbackNorm = '';
   let voiceEnabled = true;
+  let availableVoices = [];
+  let voicesLoadPromise = null;
 
   let cameraStream = null;
 
@@ -225,6 +227,47 @@
     }
   }
 
+  function getActiveVoiceName() {
+    const targetId = String(currentUser?.voiceId || '');
+    const found = availableVoices.find((v) => String(v.voiceId || '') === targetId);
+    if (found?.name) return found.name;
+    const sel = $('#selectCoachVoice');
+    if (sel && sel.selectedIndex >= 0) {
+      return sel.options[sel.selectedIndex]?.textContent || '';
+    }
+    return '';
+  }
+
+  async function loadAvailableVoices() {
+    if (!voicesLoadPromise) {
+      voicesLoadPromise = core.fetchVoices()
+        .then((voices) => {
+          if (Array.isArray(voices) && voices.length) {
+            availableVoices = voices;
+          }
+          const voiceSel = $('#selectCoachVoice');
+          if (voiceSel && availableVoices.length) {
+            voiceSel.innerHTML = availableVoices
+              .map((v) => `<option value="${esc(v.voiceId || '')}">${esc(v.name || 'Voix')}</option>`)
+              .join('');
+            voiceSel.value = currentUser?.voiceId || '';
+          }
+          return availableVoices;
+        })
+        .finally(() => {
+          voicesLoadPromise = null;
+        });
+    }
+    return voicesLoadPromise;
+  }
+
+  async function resolveActiveVoiceName() {
+    if (availableVoices.length === 0) {
+      await loadAvailableVoices();
+    }
+    return getActiveVoiceName();
+  }
+
   function enterMainApp() {
     $('#authScreen').hidden = true;
     $('#mainAppContainer').hidden = false;
@@ -232,6 +275,8 @@
     if (core.normalizeUserProgress(currentUser)) {
       core.persistUser(currentUser);
     }
+
+    loadAvailableVoices();
 
     timersReady = false;
     syncUserInterface();
@@ -753,7 +798,20 @@
 
     if (isFreshStart && voiceEnabled && activeExercise) {
       const variant = getUserVariant(activeExercise);
-      window.CadenceAI.speak(`${variant.title}. ${variant.instructions}`, currentUser?.voiceId);
+      const coachStyle = currentUser?.coachStyle || (currentUser?.teasingCoach ? 'teasing' : 'default');
+      resolveActiveVoiceName().then((voiceName) =>
+        window.CadenceAI.generateSpokenIntro({
+          exerciseTitle: variant.title,
+          instructions: variant.instructions,
+          voiceName,
+          coachStyle,
+          customCoachContext: currentUser?.customCoachContext || ''
+        }).then((introText) => {
+          if (exRunning && voiceEnabled && introText) {
+            window.CadenceAI.speak(introText, currentUser?.voiceId, voiceName);
+          }
+        })
+      );
     }
 
     startExInterval();
@@ -791,10 +849,13 @@
     notifyUser('Pause validée', res.alreadyCompleted ? 'Déjà validé aujourd’hui (+0 pt).' : `+${pts} pts ajoutés.`);
     $('#aiFeedbackText').textContent = doneMsg;
     if (voiceEnabled) {
-      window.CadenceAI.speak(
-        res.alreadyCompleted ? 'Exercice refait, bien joué !' : `Bravo ${currentUser.name}, séance validée !`,
-        currentUser?.voiceId
-      );
+      const voiceName = await resolveActiveVoiceName();
+      const praiseText = await window.CadenceAI.generateCompletionSpeech({
+        userName: currentUser.name,
+        alreadyCompleted: Boolean(res.alreadyCompleted),
+        voiceName
+      });
+      window.CadenceAI.speak(praiseText, currentUser?.voiceId, voiceName);
     }
 
     renderExercises();
@@ -883,6 +944,7 @@
       if (isAutoLive && !frame) {
         return;
       }
+      const voiceName = await resolveActiveVoiceName();
       const res = await window.CadenceAI.analyzePosture({
         exerciseTitle: variant.title,
         exerciseZone: activeExercise.zoneLabel,
@@ -892,7 +954,8 @@
         liveCheck: isAutoLive === true,
         coachStyle: currentUser?.coachStyle || (currentUser?.teasingCoach ? 'teasing' : 'default'),
         customCoachContext: currentUser?.customCoachContext || '',
-        teasing: Boolean(currentUser?.teasingCoach)
+        teasing: Boolean(currentUser?.teasingCoach),
+        voiceName
       });
 
       $('#aiFeedbackText').textContent = res.reply;
@@ -908,7 +971,7 @@
 
       if (shouldSpeak) {
         lastSpokenFeedbackNorm = normReply;
-        window.CadenceAI.speak(res.reply, currentUser?.voiceId);
+        window.CadenceAI.speak(res.reply, currentUser?.voiceId, voiceName);
       }
 
       if (res.ok && res.struggling && !downgradeDismissedInExercise && currentUser && activeExercise) {
@@ -1178,20 +1241,14 @@
     if (customGroup) customGroup.hidden = activeStyle !== 'custom';
     if (customInput) customInput.value = currentUser.customCoachContext || '';
 
-    const voiceSel = $('#selectCoachVoice');
-    if (voiceSel) {
-      core.fetchVoices().then((voices) => {
-        voiceSel.innerHTML = voices
-          .map((v) => `<option value="${esc(v.voiceId || '')}">${esc(v.name || 'Voix')}</option>`)
-          .join('');
-        voiceSel.value = currentUser?.voiceId || '';
-      });
+    if ($('#selectCoachVoice')) {
+      loadAvailableVoices();
     }
 
     core.renderAssessmentForm(
       $('#settingsAssessmentForm'),
       currentUser.assessmentAnswers,
-      'Recalculer le profil',
+      'Enregistrer mes préférences',
       async (answers) => {
         currentUser.assessmentAnswers = answers;
         currentUser.physicalLevel = core.computePhysicalLevel(answers);
@@ -1372,12 +1429,16 @@
     });
     $('#btnTestCoachVoice')?.addEventListener('click', async () => {
       const btn = $('#btnTestCoachVoice');
-      const voiceId = $('#selectCoachVoice')?.value || '';
+      const sel = $('#selectCoachVoice');
+      const voiceId = sel?.value || '';
+      const voiceName = sel && sel.selectedIndex >= 0
+        ? sel.options[sel.selectedIndex]?.textContent || ''
+        : '';
       if (btn) {
         btn.disabled = true;
         btn.textContent = 'Lecture…';
       }
-      await window.CadenceAI.speakSample(voiceId);
+      await window.CadenceAI.speakSample(voiceId, voiceName);
       if (btn) {
         btn.disabled = false;
         btn.textContent = 'Tester';

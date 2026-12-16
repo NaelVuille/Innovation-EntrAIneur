@@ -12,86 +12,86 @@ window.CadenceCore = (() => {
   const ASSESSMENT_QUESTIONS = [
     {
       id: 'activity',
-      label: '1. Activité physique par semaine',
+      label: '1. Votre rythme de mouvement dans la semaine',
       options: [
-        { value: 'act_5', score: 5, title: '5 séances ou plus', sub: 'Rythme sportif soutenu' },
-        { value: 'act_4', score: 4, title: '3 à 4 séances', sub: 'Pratique sportive régulière' },
+        { value: 'act_5', score: 5, title: 'Très actif(ve) (5+ séances)', sub: 'Rythme sportif soutenu' },
+        { value: 'act_4', score: 4, title: '3 à 4 séances', sub: 'Pratique régulière' },
         { value: 'act_3', score: 3, title: '2 séances modérées', sub: 'Vélo, natation ou fitness' },
         { value: 'act_2', score: 2, title: '1 séance douce', sub: 'Étirements ou marche active' },
-        { value: 'act_1', score: 1, title: 'Marche légère', sub: 'Petits trajets quotidiens' },
-        { value: 'act_0', score: 0, title: 'Aucune activité', sub: 'Déplacements minimaux' }
+        { value: 'act_1', score: 1, title: 'Petits trajets à pied', sub: 'Déplacements du quotidien' },
+        { value: 'act_0', score: 0, title: 'Plutôt calme en ce moment', sub: 'Peu de temps ou d’occasion pour bouger — on commence en douceur' }
       ]
     },
     {
       id: 'mobility',
-      label: '2. Souplesse et mobilité articulaire',
+      label: '2. Comment se sent votre corps dans les étirements ?',
       options: [
-        { value: 'mob_5', score: 5, title: 'Très souple', sub: 'Grande aisance articulaire' },
-        { value: 'mob_4', score: 4, title: 'Bonne mobilité', sub: 'Amplitude fluide et confortable' },
-        { value: 'mob_3', score: 3, title: 'Aisance correcte', sub: 'Mouvements simples sans gêne' },
-        { value: 'mob_2', score: 2, title: 'Mobilité modeste', sub: 'Certains étirements tirent vite' },
-        { value: 'mob_1', score: 1, title: 'Raideur fréquente', sub: 'Surtout au réveil ou le soir' },
-        { value: 'mob_0', score: 0, title: 'Très raide', sub: 'Amplitude très limitée' }
+        { value: 'mob_5', score: 5, title: 'Très à l’aise', sub: 'Grande liberté de mouvement' },
+        { value: 'mob_4', score: 4, title: 'Mouvements fluides', sub: 'Amplitude confortable' },
+        { value: 'mob_3', score: 3, title: 'Aisance correcte', sub: 'Mouvements simples agréables' },
+        { value: 'mob_2', score: 2, title: 'On y va progressivement', sub: 'Certains étirements tirent un peu au début' },
+        { value: 'mob_1', score: 1, title: 'Besoin de délier en douceur', sub: 'Tensions passagères au réveil ou le soir' },
+        { value: 'mob_0', score: 0, title: 'En reprise toute douce', sub: 'On privilégie des amplitudes courtes et confortables' }
       ]
     },
     {
       id: 'sitting',
-      label: '3. Temps passé assis(e) devant un écran',
+      label: '3. Votre temps habituel devant un écran',
       options: [
-        { value: 'sit_5', score: 5, title: 'Moins de 2 heures', sub: 'Très peu sédentaire' },
-        { value: 'sit_4', score: 4, title: '2 à 4 heures', sub: 'Exposition modérée' },
-        { value: 'sit_3', score: 3, title: '4 à 6 heures', sub: 'Alternance régulière' },
-        { value: 'sit_2', score: 2, title: '6 à 8 heures', sub: 'Travail ou cours prolongés' },
-        { value: 'sit_1', score: 1, title: '8 à 10 heures', sub: 'Journée complète au bureau' },
-        { value: 'sit_0', score: 0, title: 'Plus de 10 heures', sub: 'Poste quasi continu' }
+        { value: 'sit_5', score: 5, title: 'Moins de 2 heures / jour', sub: 'Poste très mobile' },
+        { value: 'sit_4', score: 4, title: '2 à 4 heures / jour', sub: 'Exposition modérée' },
+        { value: 'sit_3', score: 3, title: '4 à 6 heures / jour', sub: 'Alternance régulière' },
+        { value: 'sit_2', score: 2, title: '6 à 8 heures / jour', sub: 'Journées de travail ou d’études' },
+        { value: 'sit_1', score: 1, title: '8 à 10 heures / jour', sub: 'Journée complète au bureau' },
+        { value: 'sit_0', score: 0, title: 'Plus de 10 heures / jour', sub: 'Travail ou études quasi continus sur écran' }
       ]
     },
     {
       id: 'backPain',
-      label: '4. Sensibilité du dos, de la nuque et des épaules',
+      label: '4. Comment se sent votre dos, nuque et épaules ?',
       options: [
-        { value: 'back_5', score: 5, title: 'Aucune douleur', sub: 'Dos solide et endurant' },
-        { value: 'back_4', score: 4, title: 'Dos généralement libre', sub: 'Rarement sensible' },
-        { value: 'back_3', score: 3, title: 'Gêne occasionnelle', sub: 'Quelques tensions passagères' },
-        { value: 'back_2', score: 2, title: 'Fatigue en fin de journée', sub: 'Raideur progressive' },
-        { value: 'back_1', score: 1, title: 'Tensions fréquentes', sub: 'Nuque ou lombaires bloqués' },
-        { value: 'back_0', score: 0, title: 'Douleurs quotidiennes', sub: 'Gêne marquée dès 1h assis' }
+        { value: 'back_5', score: 5, title: 'Très détendu', sub: 'Aucune gêne particulière' },
+        { value: 'back_4', score: 4, title: 'Plutôt libre', sub: 'Rarement tendu' },
+        { value: 'back_3', score: 3, title: 'Petites tensions parfois', sub: 'Passagères selon les journées' },
+        { value: 'back_2', score: 2, title: 'Fatigue en fin de journée', sub: 'Besoin de relâcher après les heures assis' },
+        { value: 'back_1', score: 1, title: 'Tensions régulières', sub: 'Nuque ou bas du dos souvent sollicités' },
+        { value: 'back_0', score: 0, title: 'Très sensible actuellement', sub: 'Priorité aux mouvements très calmes et soulageants' }
       ]
     },
     {
       id: 'eyeStrain',
-      label: '5. Fatigue visuelle et maux de tête',
+      label: '5. Votre confort visuel face aux écrans',
       options: [
-        { value: 'eye_5', score: 5, title: 'Aucun inconfort', sub: 'Confort visuel constant' },
-        { value: 'eye_4', score: 4, title: 'Bonne tolérance', sub: 'Rarement fatigué visuellement' },
-        { value: 'eye_3', score: 3, title: 'Gêne légère parfois', sub: 'Surtout en fin de semaine' },
-        { value: 'eye_2', score: 2, title: 'Fatigue après 3–4h', sub: 'Besoin de fermer les yeux' },
-        { value: 'eye_1', score: 1, title: 'Yeux qui piquent chaque soir', sub: 'Sensation de vision trouble' },
-        { value: 'eye_0', score: 0, title: 'Migraines fréquentes', sub: 'Yeux très irrités face aux écrans' }
+        { value: 'eye_5', score: 5, title: 'Très confortable', sub: 'Aucune fatigue ressentie' },
+        { value: 'eye_4', score: 4, title: 'Plutôt confortable', sub: 'Rarement fatigué visuellement' },
+        { value: 'eye_3', score: 3, title: 'Légère fatigue parfois', sub: 'Surtout en fin de journée' },
+        { value: 'eye_2', score: 2, title: 'Yeux fatigués après 3–4h', sub: 'Besoin de pauses visuelles régulières' },
+        { value: 'eye_1', score: 1, title: 'Yeux sensibles le soir', sub: 'Picotements ou besoin de reposer le regard' },
+        { value: 'eye_0', score: 0, title: 'Très sollicités', sub: 'Maux de tête ou forte fatigue devant les écrans' }
       ]
     },
     {
       id: 'circulation',
-      label: '6. Circulation et sensation de jambes lourdes',
+      label: '6. Comment se sentent vos jambes au bureau ?',
       options: [
-        { value: 'cir_5', score: 5, title: 'Jambes légères en permanence', sub: 'Aucun signe d’inconfort' },
-        { value: 'cir_4', score: 4, title: 'Bonne circulation', sub: 'Rarement de lourdeur' },
-        { value: 'cir_3', score: 3, title: 'Légère gêne si immobile', sub: 'Passe vite en bougeant' },
-        { value: 'cir_2', score: 2, title: 'Jambes lourdes le soir', sub: 'Besoin de marcher régulièrement' },
-        { value: 'cir_1', score: 1, title: 'Gonflements fréquents', sub: 'Chevilles ou mollets tendus' },
-        { value: 'cir_0', score: 0, title: 'Fourmillements ou lourdeurs fortes', sub: 'Dès la mi-journée' }
+        { value: 'cir_5', score: 5, title: 'Toujours légères', sub: 'Aucun inconfort en fin de journée' },
+        { value: 'cir_4', score: 4, title: 'Confortables', sub: 'Rarement lourdes' },
+        { value: 'cir_3', score: 3, title: 'Besoin de bouger un peu', sub: 'Légère gêne si je reste immobile longtemps' },
+        { value: 'cir_2', score: 2, title: 'Fatiguées le soir', sub: 'Envie d’activer doucement les jambes' },
+        { value: 'cir_1', score: 1, title: 'Souvent tendues', sub: 'Chevilles ou mollets qui tirent en fin de journée' },
+        { value: 'cir_0', score: 0, title: 'Sensibles dès la mi-journée', sub: 'Priorité aux mouvements doux pour relancer la circulation' }
       ]
     },
     {
       id: 'cardio',
-      label: '7. Souffle et aisance dans les efforts simples',
+      label: '7. Quel rythme d’effort vous est agréable ?',
       options: [
-        { value: 'car_5', score: 5, title: 'Très endurant(e)', sub: 'Récupération rapide' },
-        { value: 'car_4', score: 4, title: 'Bon cardio', sub: 'À l’aise sur efforts dynamiques' },
-        { value: 'car_3', score: 3, title: 'Souffle correct', sub: 'Enchaîne 2 minutes sans peine' },
-        { value: 'car_2', score: 2, title: 'Endurance modeste', sub: 'À l’aise sur rythme lent' },
-        { value: 'car_1', score: 1, title: 'Souffle court', sub: 'Fatigue après 1 à 2 étages' },
-        { value: 'car_0', score: 0, title: 'Essoufflé(e) très vite', sub: 'Dès quelques marches' }
+        { value: 'car_5', score: 5, title: 'Rythme tonique', sub: 'J’aime les pauses dynamiques qui réveillent' },
+        { value: 'car_4', score: 4, title: 'Rythme actif', sub: 'À l’aise avec des mouvements soutenus' },
+        { value: 'car_3', score: 3, title: 'Rythme équilibré', sub: 'Enchaîner 1 à 2 minutes confortablement' },
+        { value: 'car_2', score: 2, title: 'Rythme posé', sub: 'Préférence pour des mouvements calmes et fluides' },
+        { value: 'car_1', score: 1, title: 'Rythme doux', sub: 'Petits exercices courts sans essoufflement' },
+        { value: 'car_0', score: 0, title: 'Tout en douceur', sub: 'Pauses très calmes, axées respiration et détente' }
       ]
     }
   ];
@@ -106,37 +106,37 @@ window.CadenceCore = (() => {
   const LEVEL_PROFILES = {
     tres_doux: {
       badge: 'Nv.1 · Très doux',
-      title: 'Condition très douce',
-      difficultyTag: 'Très facile',
+      title: 'Rythme très doux',
+      difficultyTag: 'Très doux',
       summary: 'Mouvements très courts et sans effort, réalisés assis pour relâcher en douceur.'
     },
     doux: {
       badge: 'Nv.2 · Doux',
-      title: 'Condition douce',
-      difficultyTag: 'Facile',
+      title: 'Rythme doux',
+      difficultyTag: 'Doux',
       summary: 'Mouvements accessibles et progressifs, assis ou debout avec appui.'
     },
     modere_leger: {
       badge: 'Nv.3 · Modéré léger',
-      title: 'Condition modérée légère',
+      title: 'Rythme progressif',
       difficultyTag: 'Progressif',
       summary: 'Étirements simples debout à côté du bureau avec rythme calme.'
     },
     modere: {
       badge: 'Nv.4 · Modéré',
-      title: 'Condition modérée',
+      title: 'Rythme équilibré',
       difficultyTag: 'Équilibré',
       summary: 'Exercices debout complets pour délier le dos et relancer la circulation.'
     },
     soutenu: {
       badge: 'Nv.5 · Soutenu',
-      title: 'Condition soutenue',
+      title: 'Rythme actif',
       difficultyTag: 'Actif',
       summary: 'Mobilisation active et renforcement postural sur 2 minutes.'
     },
     tonique: {
       badge: 'Nv.6 · Tonique',
-      title: 'Condition tonique',
+      title: 'Rythme dynamique',
       difficultyTag: 'Dynamique',
       summary: 'Variantes rythmées et gainage postural soutenu.'
     }
@@ -730,25 +730,38 @@ window.CadenceCore = (() => {
 
   function renderAssessmentForm(formEl, currentAnswers, submitLabel, onSubmit) {
     const htmlQuestions = ASSESSMENT_QUESTIONS.map((q) => {
-      const selected = currentAnswers?.[q.id] || '';
-      const opts = q.options
-        .map(
-          (opt, idx) => `
-          <label class="choice-card">
-            <input type="radio" name="${formEl.id}_${q.id}" value="${opt.value}" ${
-            selected === opt.value ? 'checked' : ''
-          } ${idx === 0 ? 'required' : ''} />
-            <span class="choice-card-title">${opt.title}</span>
-            <span class="choice-card-sub">${opt.sub}</span>
-          </label>
-        `
-        )
-        .join('');
+      const sortedOpts = [...q.options].sort((a, b) => a.score - b.score);
+      const selectedVal = currentAnswers?.[q.id] || '';
+      const matchedOpt = sortedOpts.find((o) => o.value === selectedVal);
+      const initialScore = matchedOpt ? matchedOpt.score : 3;
+      const currentOpt = sortedOpts.find((o) => o.score === initialScore) || sortedOpts[0];
+      const leftOpt = sortedOpts[0];
+      const rightOpt = sortedOpts[sortedOpts.length - 1];
+      const pct = (initialScore / 5) * 100;
 
       return `
-        <div class="assessment-block">
-          <span class="assessment-q-title">${q.label}</span>
-          <div class="assessment-grid">${opts}</div>
+        <div class="assessment-slider-card" data-question-id="${q.id}">
+          <div class="slider-head">
+            <span class="assessment-q-title">${q.label}</span>
+            <span class="slider-current-title">${currentOpt.title}</span>
+          </div>
+          <p class="slider-current-sub">${currentOpt.sub}</p>
+          <input
+            type="range"
+            class="assessment-range"
+            min="0"
+            max="5"
+            step="1"
+            value="${initialScore}"
+            name="${formEl.id}_${q.id}"
+            data-question-id="${q.id}"
+            aria-label="${q.label}"
+            style="--slider-pct: ${pct}%"
+          />
+          <div class="slider-scale-labels">
+            <span>${leftOpt.title}</span>
+            <span>${rightOpt.title}</span>
+          </div>
         </div>
       `;
     }).join('');
@@ -760,12 +773,31 @@ window.CadenceCore = (() => {
       </div>
     `;
 
+    formEl.querySelectorAll('.assessment-range').forEach((slider) => {
+      slider.addEventListener('input', () => {
+        const qId = slider.dataset.questionId;
+        const q = ASSESSMENT_QUESTIONS.find((item) => item.id === qId);
+        const score = Number(slider.value);
+        const opt = q?.options.find((o) => o.score === score);
+        const card = slider.closest('.assessment-slider-card');
+        slider.style.setProperty('--slider-pct', `${(score / 5) * 100}%`);
+        if (card && opt) {
+          const titleEl = card.querySelector('.slider-current-title');
+          const subEl = card.querySelector('.slider-current-sub');
+          if (titleEl) titleEl.textContent = opt.title;
+          if (subEl) subEl.textContent = opt.sub;
+        }
+      });
+    });
+
     formEl.onsubmit = (e) => {
       e.preventDefault();
       const answers = {};
       ASSESSMENT_QUESTIONS.forEach((q) => {
-        const checked = formEl.querySelector(`input[name="${formEl.id}_${q.id}"]:checked`);
-        if (checked) answers[q.id] = checked.value;
+        const slider = formEl.querySelector(`.assessment-range[data-question-id="${q.id}"]`);
+        const score = slider ? Number(slider.value) : 3;
+        const opt = q.options.find((o) => o.score === score);
+        if (opt) answers[q.id] = opt.value;
       });
       onSubmit(answers);
     };

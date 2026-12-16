@@ -25,7 +25,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    const text = isSample ? 'Ceci est la voix du coach' : String(req.body?.text || '').trim();
+    const sampleParam = String(req.query?.text || '').trim().slice(0, 200);
+    const text = isSample ? (sampleParam || 'Ceci est la voix du coach') : String(req.body?.text || '').trim();
     if (!text) {
       return res.status(400).json({ error: 'Texte requis' });
     }
