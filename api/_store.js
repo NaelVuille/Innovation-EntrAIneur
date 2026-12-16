@@ -5,6 +5,27 @@ const TABLE = 'cadence_users';
 const VOICES_TABLE = 'cadence_voices';
 let tursoSchemaReady = false;
 
+const DEFAULT_VOICES = [
+  { id: 0, name: 'Jaoued (Fr)', voiceId: '0317d715ffb0420d82a76f26b4bf12c7' },
+  { id: 1, name: 'Kylian (Fr)', voiceId: '83154314d3d64d56b8a434583a659a91' },
+  { id: 2, name: 'Adam (Fr)', voiceId: 'd22ab117dd51441198421548aa67572f' },
+  { id: 3, name: 'Johnathan (Fr)', voiceId: '1d73b332d93f4e92abc9600f72ecd9fb' },
+  { id: 4, name: 'Miguel (Fr)', voiceId: 'd8f36e6da7854ecc9a16284834614e74' },
+  { id: 5, name: 'Marine (Fr)', voiceId: 'fa6983af3ca24b9a844a0866af745684' },
+  { id: 6, name: 'Rem (Fr)', voiceId: '382659a0bc2044b8a4fb122353bb0c5a' },
+  { id: 7, name: 'Ruby (Fr)', voiceId: '292c98b45246400fb64631f79a40f628' },
+  { id: 8, name: 'Dora (Fr)', voiceId: 'caa368dc4e684f4e8a5f8ac42bfe5fbb' },
+  { id: 9, name: 'Marinette (Fr)', voiceId: '3b7af3b141d341a9976ca52c8e63806a' },
+  { id: 10, name: 'Jason (En)', voiceId: '4756e55bfc124ae6b3f3aa994fab6a17' },
+  { id: 11, name: 'Agnes (Jp)', voiceId: 'b1d9a1a7763f4e3fa88e20955f34f64b' },
+  { id: 12, name: 'Nokotan (Jp)', voiceId: 'a5feaf522436447e95948b5b1425c2b6' },
+  { id: 13, name: 'Light (Fr)', voiceId: 'c903b02fdeb44c8fa4485055ba31bfe4' },
+  { id: 14, name: 'Goku (Fr)', voiceId: 'e3bb10d28d0c444a99892ccc0bc4d9ba' },
+  { id: 15, name: 'Freezer (Fr)', voiceId: '579b13bb8a794819bb07704c5c9baa4f' },
+  { id: 16, name: 'Naruto (Fr)', voiceId: '5130d06e34164556932ef8915404936d' },
+  { id: 17, name: 'Orfevre (Jp)', voiceId: '734d53158ce647e6a279b2233c4dc4a7' }
+];
+
 function getTursoConfig() {
   const rawUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim();
   const token = (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim();
@@ -99,7 +120,7 @@ async function tursoExecute(sql, args = []) {
     requests.push({
       type: 'execute',
       stmt: {
-        sql: `CREATE TABLE IF NOT EXISTS ${VOICES_TABLE} (id TEXT PRIMARY KEY, name TEXT NOT NULL, voice_id TEXT NOT NULL)`
+        sql: `CREATE TABLE IF NOT EXISTS ${VOICES_TABLE} (id INTEGER PRIMARY KEY, name TEXT NOT NULL, voice_id TEXT NOT NULL)`
       }
     });
   }
@@ -297,7 +318,7 @@ export function pickDefaultVoiceIdForLanguage(voices, language) {
   const list = Array.isArray(voices) ? voices : [];
   const lang = normalizeLanguageCode(language);
   const jaoued =
-    list.find((v) => v.id === 'default' || /^jaoued\b/i.test(String(v.name || ''))) ||
+    list.find((v) => String(v.id) === '0' || v.id === 'default' || /^jaoued\b/i.test(String(v.name || ''))) ||
     list[0] ||
     null;
   const fallbackVoiceId = jaoued ? String(jaoued.voiceId || '') : '0317d715ffb0420d82a76f26b4bf12c7';
@@ -607,16 +628,23 @@ export async function deleteUserAccount(email) {
 }
 
 export async function listVoices() {
-  const fallback = [{ id: 'default', name: 'Jaoued (Fr)', voiceId: '', lang: 'fr' }];
+  const fallback = DEFAULT_VOICES.map((v) => ({
+    id: String(v.id),
+    name: v.name,
+    voiceId: v.voiceId,
+    lang: getVoiceLangCode(v.name)
+  }));
   const turso = getTursoConfig();
   if (!turso) return fallback;
 
   const res = await tursoExecute(`SELECT id, name, voice_id FROM ${VOICES_TABLE} ORDER BY name ASC`);
   if (!res.ok) return fallback;
   if (res.rows.length === 0) {
+    const placeholders = DEFAULT_VOICES.map(() => '(?, ?, ?)').join(', ');
+    const params = DEFAULT_VOICES.flatMap((v) => [v.id, v.name, v.voiceId]);
     await tursoExecute(
-      `INSERT OR IGNORE INTO ${VOICES_TABLE} (id, name, voice_id) VALUES (?, ?, ?)`,
-      ['default', 'Jaoued (Fr)', '']
+      `INSERT OR IGNORE INTO ${VOICES_TABLE} (id, name, voice_id) VALUES ${placeholders}`,
+      params
     );
     return fallback;
   }
@@ -627,11 +655,11 @@ export async function listVoices() {
     const formattedName = formatVoiceDisplayName(rawName);
     if (r.id !== undefined && r.id !== null && rawName !== formattedName) {
       updates.push(
-        tursoExecute(`UPDATE ${VOICES_TABLE} SET name = ? WHERE id = ?`, [formattedName, String(r.id)]).catch(() => {})
+        tursoExecute(`UPDATE ${VOICES_TABLE} SET name = ? WHERE id = ?`, [formattedName, r.id]).catch(() => {})
       );
     }
     return {
-      id: String(r.id || r.voice_id || 'default'),
+      id: r.id !== null && r.id !== undefined ? String(r.id) : String(r.voice_id || '0'),
       name: formattedName,
       voiceId: String(r.voice_id || ''),
       lang: getVoiceLangCode(formattedName)
