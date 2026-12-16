@@ -8,6 +8,29 @@ window.CadenceCore = (() => {
 
   const FALLBACK_ACCOUNTS_KEY = 'cadence_accounts_v1';
   const SESSION_KEY = 'cadence_session_email_v1';
+  const THEME_STORAGE_KEY = 'cadence_theme_v1';
+
+  function getStoredTheme() {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  }
+
+  function applyTheme(isDark) {
+    const dark = Boolean(isDark);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute('content', dark ? '#141813' : '#F7F7F2');
+      }
+    }
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
+    } catch {}
+  }
 
   const SUPPORTED_LANGUAGES = [
     { code: 'fr', label: 'Français (Fr)' },
@@ -336,6 +359,7 @@ window.CadenceCore = (() => {
         categoryThresholds: { dos: 60, yeux: 60, jambes: 60, global: 60 },
         zone: 'dos',
         autoCamera: false,
+        darkMode: false,
         teasingCoach: false,
         lastActiveDate: new Date().toISOString().slice(0, 10),
         lastResetWeek: getWeekStartDateStr(),
@@ -901,6 +925,8 @@ window.CadenceCore = (() => {
     getCategoryDowngradeProposal,
     applyCategoryDowngrade,
     normalizeUserProgress,
-    renderAssessmentForm
+    renderAssessmentForm,
+    getStoredTheme,
+    applyTheme
   };
 })();

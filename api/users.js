@@ -164,6 +164,8 @@ export default async function handler(req, res) {
         zone: typeof payload.zone === 'string' ? payload.zone : serverProfile.zone,
         autoCamera:
           typeof payload.autoCamera === 'boolean' ? payload.autoCamera : serverProfile.autoCamera,
+        darkMode:
+          typeof payload.darkMode === 'boolean' ? payload.darkMode : Boolean(serverProfile.darkMode),
         teasingCoach:
           typeof payload.teasingCoach === 'boolean'
             ? payload.teasingCoach

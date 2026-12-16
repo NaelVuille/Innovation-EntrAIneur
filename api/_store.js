@@ -350,6 +350,7 @@ export function defaultProfile(name, email) {
     categoryThresholds: { dos: 60, yeux: 60, jambes: 60, global: 60 },
     zone: 'dos',
     autoCamera: false,
+    darkMode: false,
     teasingCoach: false,
     coachStyle: 'default',
     customCoachContext: '',

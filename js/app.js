@@ -1338,6 +1338,14 @@
     if (autoCamToggle) {
       autoCamToggle.checked = Boolean(currentUser.autoCamera);
     }
+    const isDark = typeof currentUser.darkMode === 'boolean'
+      ? currentUser.darkMode
+      : core.getStoredTheme() === 'dark';
+    core.applyTheme(isDark);
+    const darkToggle = $('#toggleDarkMode');
+    if (darkToggle) {
+      darkToggle.checked = isDark;
+    }
     const langSel = $('#selectAccountLanguage');
     if (langSel) {
       langSel.value = core.normalizeLanguageCode(currentUser.language);
@@ -1521,6 +1529,13 @@
     $('#toggleAutoCamera')?.addEventListener('change', async (e) => {
       if (!currentUser) return;
       currentUser.autoCamera = Boolean(e.target.checked);
+      await core.persistUser(currentUser);
+    });
+    $('#toggleDarkMode')?.addEventListener('change', async (e) => {
+      const dark = Boolean(e.target.checked);
+      core.applyTheme(dark);
+      if (!currentUser) return;
+      currentUser.darkMode = dark;
       await core.persistUser(currentUser);
     });
     $('#selectAccountLanguage')?.addEventListener('change', async (e) => {
