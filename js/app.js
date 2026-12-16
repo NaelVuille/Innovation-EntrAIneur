@@ -473,8 +473,9 @@
     $$('.view-panel').forEach((panel) => {
       panel.classList.toggle('is-active', panel.id === viewId);
     });
+    const navMatchId = viewId === 'view-coach' ? 'view-today' : viewId;
     $$('[data-nav-target]').forEach((btn) => {
-      btn.setAttribute('aria-selected', String(btn.dataset.navTarget === viewId));
+      btn.setAttribute('aria-selected', String(btn.dataset.navTarget === navMatchId));
     });
     saveTimerState();
     window.scrollTo({ top: 0, behavior: 'auto' });

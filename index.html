@@ -158,15 +158,17 @@
                 <span class="meta-label" id="sitTimerStatus">Toutes les 45 min</span>
               </div>
 
-              <div class="digital-readout" id="sitTimerDisplay">45:00</div>
+              <div class="hardware-clock-main">
+                <div class="digital-readout" id="sitTimerDisplay">45:00</div>
 
-              <div class="hardware-gauge" aria-hidden="true">
-                <div class="hardware-gauge-fill" id="sitGaugeFill"></div>
+                <div class="hardware-gauge" aria-hidden="true">
+                  <div class="hardware-gauge-fill" id="sitGaugeFill"></div>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="btnToggleSitTimer">
+                  <span data-i18n="today.enableReminder">Activer le rappel</span>
+                </button>
               </div>
-
-              <button type="button" class="btn btn-primary" id="btnToggleSitTimer">
-                <span data-i18n="today.enableReminder">Activer le rappel</span>
-              </button>
             </aside>
 
             <div class="dashboard-exercises-col">
@@ -255,7 +257,7 @@
               </div>
 
               <div class="coach-bubble" id="aiFeedbackBox">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">
+                <div class="coach-bubble-head">
                   <span class="meta-label" data-i18n="session.coachAdvice">Conseil du coach</span>
                   <span class="meta-label tabular" id="liveCheckStatus">Vérif auto 5 s (caméra)</span>
                 </div>
@@ -302,7 +304,7 @@
       <!-- VUE 04 : SOCIAL -->
       <main class="view-panel" id="view-social">
         <div class="wrap">
-          <div class="dashboard-intro" style="margin-bottom: 1.5rem;">
+          <div class="dashboard-intro social-intro">
             <span class="meta-label" data-i18n="social.kicker">Cercle privé</span>
             <h1 data-i18n="social.title">Social &amp; amis</h1>
             <p data-i18n="social.desc">
@@ -310,13 +312,13 @@
             </p>
           </div>
 
-          <div class="challenge-wrap" style="margin-top: 0;">
+          <div class="challenge-wrap social-card">
             <div class="section-bar">
               <div>
                 <h3 data-i18n="social.boardTitle">Classement entre amis</h3>
-                <span class="meta-label" id="socialLastResetLabel" style="display: block; margin-top: 0.2rem;">Dernier reset : lundi 7 déc. (chaque lundi)</span>
+                <span class="meta-label social-reset-label" id="socialLastResetLabel">Dernier reset : lundi 7 déc. (chaque lundi)</span>
               </div>
-              <button type="button" class="btn" id="btnShareChallenge" style="padding: 0.5rem 1rem;">
+              <button type="button" class="btn btn-compact btn-share" id="btnShareChallenge">
                 <span data-i18n="social.share">Partager mon invitation</span>
               </button>
             </div>
@@ -383,8 +385,8 @@
 
                 <div>
                   <label for="selectCoachVoice" class="field-label" data-i18n="settings.voiceLabel">Voix du coach</label>
-                  <div style="display: flex; gap: 0.5rem; align-items: center;">
-                    <select id="selectCoachVoice" class="field-control" style="flex: 1;">
+                  <div class="voice-picker-row">
+                    <select id="selectCoachVoice" class="field-control">
                       <option value="">Jaoued (Fr)</option>
                     </select>
                     <button type="button" class="btn btn-compact" id="btnTestCoachVoice" data-i18n="settings.testVoice">Tester</button>
@@ -392,11 +394,11 @@
                 </div>
               </div>
 
-              <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.65rem;">
-                <button type="button" class="btn" id="btnLogout" style="width: 100%;">
+              <div class="settings-danger-block">
+                <button type="button" class="btn" id="btnLogout">
                   <span data-i18n="settings.logout">Se déconnecter</span>
                 </button>
-                <button type="button" class="btn btn-danger" id="btnDeleteAccount" style="width: 100%;">
+                <button type="button" class="btn btn-danger" id="btnDeleteAccount">
                   <span data-i18n="settings.deleteAcc">Supprimer mon compte</span>
                 </button>
               </div>
@@ -404,7 +406,7 @@
 
             <div class="settings-form-cell">
               <h2 data-i18n="settings.formTitle">Adapter mes pauses</h2>
-              <p class="muted" style="margin-top: 0.35rem; margin-bottom: 1.5rem;" data-i18n="settings.formDesc">
+              <p class="muted settings-form-desc" data-i18n="settings.formDesc">
                 Ajustez ces préférences à tout moment selon votre rythme du moment — sans jugement ni pression.
               </p>
               <form id="settingsAssessmentForm" class="assessment-stack"></form>
@@ -418,10 +420,46 @@
 
       <!-- BARRE MOBILE -->
       <nav class="mobile-bar" aria-label="Navigation mobile">
-        <button type="button" class="mobile-bar-btn" data-nav-target="view-today" aria-selected="true" data-i18n="nav.pauses">Pauses</button>
-        <button type="button" class="mobile-bar-btn" data-nav-target="view-stats" aria-selected="false" data-i18n="nav.stats">Progrès</button>
-        <button type="button" class="mobile-bar-btn" data-nav-target="view-social" aria-selected="false" data-i18n="nav.social">Social</button>
-        <button type="button" class="mobile-bar-btn" data-nav-target="view-profile" aria-selected="false" data-i18n="nav.profileMobile">Profil</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-today" aria-selected="true">
+          <span class="mobile-bar-icon-wrap" aria-hidden="true">
+            <svg class="mobile-bar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="13" r="8"/>
+              <path d="M12 9v4l2.5 1.5"/>
+              <path d="M9 2h6"/>
+            </svg>
+          </span>
+          <span class="mobile-bar-label" data-i18n="nav.pauses">Pauses</span>
+        </button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-stats" aria-selected="false">
+          <span class="mobile-bar-icon-wrap" aria-hidden="true">
+            <svg class="mobile-bar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20V10"/>
+              <path d="M12 20V4"/>
+              <path d="M20 20v-7"/>
+            </svg>
+          </span>
+          <span class="mobile-bar-label" data-i18n="nav.stats">Progrès</span>
+        </button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-social" aria-selected="false">
+          <span class="mobile-bar-icon-wrap" aria-hidden="true">
+            <svg class="mobile-bar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </span>
+          <span class="mobile-bar-label" data-i18n="nav.social">Social</span>
+        </button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-profile" aria-selected="false">
+          <span class="mobile-bar-icon-wrap" aria-hidden="true">
+            <svg class="mobile-bar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="4"/>
+              <path d="M4 21a8 8 0 0 1 16 0"/>
+            </svg>
+          </span>
+          <span class="mobile-bar-label" data-i18n="nav.profileMobile">Profil</span>
+        </button>
       </nav>
 
     </div>

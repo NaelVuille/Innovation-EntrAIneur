@@ -798,8 +798,9 @@ window.CadenceCore = (() => {
             class="assessment-range"
             min="0"
             max="5"
-            step="1"
+            step="0.01"
             value="${initialScore}"
+            data-score="${initialScore}"
             name="${formEl.id}_${q.id}"
             data-question-id="${q.id}"
             aria-label="${q.label}"
@@ -815,7 +816,7 @@ window.CadenceCore = (() => {
 
     formEl.innerHTML = `
       ${htmlQuestions}
-      <div style="margin-top: 0.5rem;">
+      <div class="assessment-submit-row">
         <button type="submit" class="btn btn-primary">${submitLabel}</button>
       </div>
     `;
@@ -825,10 +826,16 @@ window.CadenceCore = (() => {
         const qId = slider.dataset.questionId;
         const rawQ = ASSESSMENT_QUESTIONS.find((item) => item.id === qId);
         const q = rawQ && i18n ? i18n.getQuestionCopy(rawQ) : rawQ;
-        const score = Number(slider.value);
+        const rawVal = Number(slider.value);
+        const pct = Math.max(0, Math.min(100, (rawVal / 5) * 100));
+        slider.style.setProperty('--slider-pct', `${pct}%`);
+
+        const score = Math.max(0, Math.min(5, Math.round(rawVal)));
+        if (slider.dataset.score === String(score)) return;
+        slider.dataset.score = String(score);
+
         const opt = q?.options.find((o) => o.score === score);
         const card = slider.closest('.assessment-slider-card');
-        slider.style.setProperty('--slider-pct', `${(score / 5) * 100}%`);
         if (card && opt) {
           const titleEl = card.querySelector('.slider-current-title');
           const subEl = card.querySelector('.slider-current-sub');
@@ -839,6 +846,18 @@ window.CadenceCore = (() => {
           }
         }
       });
+
+      slider.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') {
+          return;
+        }
+        e.preventDefault();
+        const delta = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1;
+        const currentScore = Math.max(0, Math.min(5, Math.round(Number(slider.value))));
+        const nextScore = Math.max(0, Math.min(5, currentScore + delta));
+        slider.value = String(nextScore);
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      });
     });
 
     formEl.onsubmit = (e) => {
@@ -846,7 +865,7 @@ window.CadenceCore = (() => {
       const answers = {};
       ASSESSMENT_QUESTIONS.forEach((q) => {
         const slider = formEl.querySelector(`.assessment-range[data-question-id="${q.id}"]`);
-        const score = slider ? Number(slider.value) : 3;
+        const score = slider ? Math.max(0, Math.min(5, Math.round(Number(slider.value)))) : 3;
         const opt = q.options.find((o) => o.score === score);
         if (opt) answers[q.id] = opt.value;
       });
