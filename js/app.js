@@ -162,6 +162,9 @@
 
     $('#registerNameField').hidden = !isReg;
     $('#authName').required = isReg;
+    const regLangField = $('#registerLanguageField');
+    if (regLangField) regLangField.hidden = !isReg;
+    if (isEmail && $('#authLanguage')) $('#authLanguage').value = 'fr';
 
     $('#passwordFieldGroup').hidden = isEmail;
     const pwdInput = $('#authPassword');
@@ -238,6 +241,38 @@
     return '';
   }
 
+  function renderVoiceSelector() {
+    const voiceSel = $('#selectCoachVoice');
+    if (!voiceSel || !availableVoices.length) return;
+    const userLang = core.normalizeLanguageCode(currentUser?.language);
+    const preferred = availableVoices
+      .filter((v) => core.getVoiceLangCode(v.name) === userLang)
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    const others = availableVoices
+      .filter((v) => core.getVoiceLangCode(v.name) !== userLang)
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
+    const renderOpts = (list) =>
+      list.map((v) => `<option value="${esc(v.voiceId || '')}">${esc(v.name || 'Voix (Fr)')}</option>`).join('');
+
+    if (preferred.length && others.length) {
+      voiceSel.innerHTML = `
+        <optgroup label="Voix de votre langue">${renderOpts(preferred)}</optgroup>
+        <optgroup label="Autres langues">${renderOpts(others)}</optgroup>
+      `;
+    } else {
+      voiceSel.innerHTML = renderOpts([...preferred, ...others]);
+    }
+    const desiredId = String(currentUser?.voiceId || '');
+    const allOpts = Array.from(voiceSel.options);
+    if (desiredId && allOpts.some((o) => o.value === desiredId)) {
+      voiceSel.value = desiredId;
+    } else {
+      const jaouedOpt = allOpts.find((o) => /^jaoued\b/i.test(o.textContent || ''));
+      voiceSel.value = jaouedOpt ? jaouedOpt.value : allOpts[0]?.value || '';
+    }
+  }
+
   async function loadAvailableVoices() {
     if (!voicesLoadPromise) {
       voicesLoadPromise = core.fetchVoices()
@@ -245,13 +280,7 @@
           if (Array.isArray(voices) && voices.length) {
             availableVoices = voices;
           }
-          const voiceSel = $('#selectCoachVoice');
-          if (voiceSel && availableVoices.length) {
-            voiceSel.innerHTML = availableVoices
-              .map((v) => `<option value="${esc(v.voiceId || '')}">${esc(v.name || 'Voix')}</option>`)
-              .join('');
-            voiceSel.value = currentUser?.voiceId || '';
-          }
+          renderVoiceSelector();
           return availableVoices;
         })
         .finally(() => {
@@ -327,7 +356,8 @@
     }
 
     if (authMode === 'register') {
-      const res = await core.registerUser({ name: name || 'Utilisateur', email, password });
+      const language = $('#authLanguage')?.value || 'fr';
+      const res = await core.registerUser({ name: name || 'Utilisateur', email, password, language });
       if (!res.ok) {
         errorEl.textContent = res.error;
         errorEl.hidden = false;
@@ -1233,6 +1263,10 @@
     if (autoCamToggle) {
       autoCamToggle.checked = Boolean(currentUser.autoCamera);
     }
+    const langSel = $('#selectAccountLanguage');
+    if (langSel) {
+      langSel.value = core.normalizeLanguageCode(currentUser.language);
+    }
     const styleSel = $('#selectCoachStyle');
     const customGroup = $('#customCoachContextGroup');
     const customInput = $('#customCoachContext');
@@ -1406,6 +1440,12 @@
     $('#toggleAutoCamera')?.addEventListener('change', async (e) => {
       if (!currentUser) return;
       currentUser.autoCamera = Boolean(e.target.checked);
+      await core.persistUser(currentUser);
+    });
+    $('#selectAccountLanguage')?.addEventListener('change', async (e) => {
+      if (!currentUser) return;
+      currentUser.language = core.normalizeLanguageCode(e.target.value);
+      renderVoiceSelector();
       await core.persistUser(currentUser);
     });
     $('#selectCoachStyle')?.addEventListener('change', async (e) => {

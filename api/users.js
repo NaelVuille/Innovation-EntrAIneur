@@ -3,6 +3,7 @@ import {
   deleteUserAccount,
   findUserByEmail,
   getExerciseVariantServer,
+  normalizeLanguageCode,
   normalizeUserProgress,
   reconcileFriendLists,
   toPublicUser,
@@ -156,6 +157,10 @@ export default async function handler(req, res) {
         ...serverProfile,
         name: nextName,
         email,
+        language:
+          typeof payload.language === 'string'
+            ? normalizeLanguageCode(payload.language)
+            : serverProfile.language,
         zone: typeof payload.zone === 'string' ? payload.zone : serverProfile.zone,
         autoCamera:
           typeof payload.autoCamera === 'boolean' ? payload.autoCamera : serverProfile.autoCamera,

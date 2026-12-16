@@ -3,6 +3,9 @@ import {
   defaultProfile,
   findUserByEmail,
   hashPassword,
+  listVoices,
+  normalizeLanguageCode,
+  pickDefaultVoiceIdForLanguage,
   toPublicUser,
   validatePasswordStrength
 } from '../_store.js';
@@ -13,10 +16,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { name, email, password } = req.body || {};
+    const { name, email, password, language } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPass = String(password || '');
     const cleanName = String(name || '').trim() || 'Utilisateur';
+    const cleanLang = normalizeLanguageCode(language);
 
     if (!cleanEmail) {
       return res.status(400).json({ error: 'Adresse e-mail requise.' });
@@ -34,6 +38,14 @@ export default async function handler(req, res) {
 
     const { salt, hash } = hashPassword(cleanPass);
     const profile = defaultProfile(cleanName, cleanEmail);
+    profile.language = cleanLang;
+    let voices = [];
+    try {
+      voices = await listVoices();
+    } catch {
+      voices = [];
+    }
+    profile.voiceId = pickDefaultVoiceIdForLanguage(voices, cleanLang);
 
     const { ok, data, status } = await createUserRow({
       email: cleanEmail,

@@ -65,6 +65,22 @@
               <input type="text" id="authName" class="field-control" placeholder="Ex : Alex" autocomplete="given-name" />
             </div>
 
+            <div id="registerLanguageField" hidden>
+              <label for="authLanguage" class="field-label">Langue</label>
+              <select id="authLanguage" class="field-control">
+                <option value="fr" selected>Français (Fr)</option>
+                <option value="en">English (En)</option>
+                <option value="ja">日本語 (Jp)</option>
+                <option value="de">Deutsch (De)</option>
+                <option value="es">Español (Es)</option>
+                <option value="it">Italiano (It)</option>
+                <option value="pt">Português (Pt)</option>
+                <option value="ko">한국어 (Kr)</option>
+                <option value="zh">中文 (Zh)</option>
+                <option value="ar">العربية (Ar)</option>
+              </select>
+            </div>
+
             <div id="passwordFieldGroup" hidden>
               <label for="authPassword" class="field-label" id="authPasswordLabel">Mot de passe</label>
               <div class="password-input-wrap">
@@ -334,6 +350,22 @@
                   </span>
                   <input type="checkbox" id="toggleAutoCamera" class="toggle-switch" />
                 </label>
+
+                <div>
+                  <label for="selectAccountLanguage" class="field-label">Langue</label>
+                  <select id="selectAccountLanguage" class="field-control">
+                    <option value="fr">Français (Fr)</option>
+                    <option value="en">English (En)</option>
+                    <option value="ja">日本語 (Jp)</option>
+                    <option value="de">Deutsch (De)</option>
+                    <option value="es">Español (Es)</option>
+                    <option value="it">Italiano (It)</option>
+                    <option value="pt">Português (Pt)</option>
+                    <option value="ko">한국어 (Kr)</option>
+                    <option value="zh">中文 (Zh)</option>
+                    <option value="ar">العربية (Ar)</option>
+                  </select>
+                </div>
 
                 <div>
                   <label for="selectCoachStyle" class="field-label">Personnalité du coach</label>

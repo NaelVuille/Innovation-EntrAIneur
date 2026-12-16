@@ -272,10 +272,52 @@ export function normalizeUserProgress(profile) {
   return { profile: next, changed };
 }
 
+export function normalizeLanguageCode(code) {
+  const clean = String(code || '').trim().toLowerCase();
+  if (!clean) return 'fr';
+  if (clean === 'jp' || clean === 'ja') return 'ja';
+  if (clean === 'kr' || clean === 'ko') return 'ko';
+  if (clean === 'cn' || clean === 'zh') return 'zh';
+  return /^[a-z]{2}$/.test(clean) ? clean : 'fr';
+}
+
+export function formatVoiceDisplayName(name) {
+  const clean = String(name || 'Voix').trim() || 'Voix';
+  if (/\(\s*[a-z]{2}\s*\)\s*$/i.test(clean)) return clean;
+  return `${clean} (Fr)`;
+}
+
+export function getVoiceLangCode(name) {
+  const match = String(name || '').trim().match(/\(\s*([a-z]{2})\s*\)\s*$/i);
+  if (!match) return 'fr';
+  return normalizeLanguageCode(match[1]);
+}
+
+export function pickDefaultVoiceIdForLanguage(voices, language) {
+  const list = Array.isArray(voices) ? voices : [];
+  const lang = normalizeLanguageCode(language);
+  const jaoued =
+    list.find((v) => v.id === 'default' || /^jaoued\b/i.test(String(v.name || ''))) ||
+    list[0] ||
+    null;
+  const fallbackVoiceId = jaoued ? String(jaoued.voiceId || '') : '0317d715ffb0420d82a76f26b4bf12c7';
+
+  if (lang === 'fr') {
+    return fallbackVoiceId;
+  }
+
+  const matching = list.filter((v) => getVoiceLangCode(v.name) === lang);
+  if (matching.length > 0) {
+    return String(matching[0].voiceId || fallbackVoiceId);
+  }
+  return fallbackVoiceId;
+}
+
 export function defaultProfile(name, email) {
   return {
     name: name || 'Utilisateur',
     email,
+    language: 'fr',
     assessmentCompleted: false,
     assessmentAnswers: null,
     physicalLevel: null,
@@ -565,7 +607,7 @@ export async function deleteUserAccount(email) {
 }
 
 export async function listVoices() {
-  const fallback = [{ id: 'default', name: 'Voix par défaut', voiceId: '' }];
+  const fallback = [{ id: 'default', name: 'Jaoued (Fr)', voiceId: '', lang: 'fr' }];
   const turso = getTursoConfig();
   if (!turso) return fallback;
 
@@ -574,13 +616,17 @@ export async function listVoices() {
   if (res.rows.length === 0) {
     await tursoExecute(
       `INSERT OR IGNORE INTO ${VOICES_TABLE} (id, name, voice_id) VALUES (?, ?, ?)`,
-      ['default', 'Voix par défaut', '']
+      ['default', 'Jaoued', '']
     );
     return fallback;
   }
-  return res.rows.map((r) => ({
-    id: String(r.id || r.voice_id || 'default'),
-    name: String(r.name || 'Voix'),
-    voiceId: String(r.voice_id || '')
-  }));
+  return res.rows.map((r) => {
+    const formattedName = formatVoiceDisplayName(r.name);
+    return {
+      id: String(r.id || r.voice_id || 'default'),
+      name: formattedName,
+      voiceId: String(r.voice_id || ''),
+      lang: getVoiceLangCode(formattedName)
+    };
+  });
 }

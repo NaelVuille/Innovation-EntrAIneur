@@ -9,6 +9,40 @@ window.CadenceCore = (() => {
   const FALLBACK_ACCOUNTS_KEY = 'cadence_accounts_v1';
   const SESSION_KEY = 'cadence_session_email_v1';
 
+  const SUPPORTED_LANGUAGES = [
+    { code: 'fr', label: 'Français (Fr)' },
+    { code: 'en', label: 'English (En)' },
+    { code: 'ja', label: '日本語 (Jp)' },
+    { code: 'de', label: 'Deutsch (De)' },
+    { code: 'es', label: 'Español (Es)' },
+    { code: 'it', label: 'Italiano (It)' },
+    { code: 'pt', label: 'Português (Pt)' },
+    { code: 'ko', label: '한국어 (Kr)' },
+    { code: 'zh', label: '中文 (Zh)' },
+    { code: 'ar', label: 'العربية (Ar)' }
+  ];
+
+  function normalizeLanguageCode(code) {
+    const clean = String(code || '').trim().toLowerCase();
+    if (!clean) return 'fr';
+    if (clean === 'jp' || clean === 'ja') return 'ja';
+    if (clean === 'kr' || clean === 'ko') return 'ko';
+    if (clean === 'cn' || clean === 'zh') return 'zh';
+    return /^[a-z]{2}$/.test(clean) ? clean : 'fr';
+  }
+
+  function formatVoiceDisplayName(name) {
+    const clean = String(name || 'Voix').trim() || 'Voix';
+    if (/\(\s*[a-z]{2}\s*\)\s*$/i.test(clean)) return clean;
+    return `${clean} (Fr)`;
+  }
+
+  function getVoiceLangCode(name) {
+    const match = String(name || '').trim().match(/\(\s*([a-z]{2})\s*\)\s*$/i);
+    if (!match) return 'fr';
+    return normalizeLanguageCode(match[1]);
+  }
+
   const ASSESSMENT_QUESTIONS = [
     {
       id: 'activity',
@@ -260,8 +294,9 @@ window.CadenceCore = (() => {
     return changed;
   }
 
-  async function registerUser({ name, email, password }) {
+  async function registerUser({ name, email, password, language = 'fr' }) {
     const cleanEmail = email.trim().toLowerCase();
+    const cleanLang = normalizeLanguageCode(language);
     const check = validatePassword(password, cleanEmail);
     if (!check.valid) {
       return { ok: false, error: check.error };
@@ -270,7 +305,7 @@ window.CadenceCore = (() => {
       const res = await fetch('./api/users/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email: cleanEmail, password })
+        body: JSON.stringify({ name, email: cleanEmail, password, language: cleanLang })
       });
       const data = await res.json();
       if (!res.ok) {
@@ -287,6 +322,8 @@ window.CadenceCore = (() => {
       const user = {
         name: name || 'Utilisateur',
         email: cleanEmail,
+        language: cleanLang,
+        voiceId: '',
         passwordHash,
         assessmentCompleted: false,
         assessmentAnswers: null,
@@ -517,12 +554,20 @@ window.CadenceCore = (() => {
       const res = await fetch('./api/tts', { cache: 'no-store' });
       const data = await res.json().catch(() => null);
       if (res.ok && Array.isArray(data?.voices)) {
-        return data.voices;
+        return data.voices.map((v) => {
+          const formattedName = formatVoiceDisplayName(v.name || 'Voix');
+          return {
+            ...v,
+            name: formattedName,
+            voiceId: String(v.voiceId || ''),
+            lang: getVoiceLangCode(formattedName)
+          };
+        });
       }
     } catch {
       // Hors-ligne
     }
-    return [{ id: 'default', name: 'Voix par défaut', voiceId: '' }];
+    return [{ id: 'default', name: 'Jaoued (Fr)', voiceId: '', lang: 'fr' }];
   }
 
   async function fetchFriends(email) {
@@ -806,6 +851,10 @@ window.CadenceCore = (() => {
   return {
     LEVEL_PROFILES,
     CATEGORY_META,
+    SUPPORTED_LANGUAGES,
+    normalizeLanguageCode,
+    formatVoiceDisplayName,
+    getVoiceLangCode,
     validatePassword,
     checkEmailExists,
     registerUser,
