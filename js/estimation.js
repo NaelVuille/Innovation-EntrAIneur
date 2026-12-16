@@ -14,8 +14,21 @@
     return;
   }
 
-  document.getElementById('estimationUserName').textContent = user.name || 'à vous';
-  document.getElementById('estimationHeaderMeta').textContent = `Profil de ${user.name || user.email}`;
+  const i18n = window.CadenceI18n;
+  const userLang = core.normalizeLanguageCode(user.language);
+  if (i18n) {
+    i18n.setLanguage(userLang);
+    i18n.applyPageTranslations();
+  }
+
+  const displayName = user.name || user.email || '…';
+  const headingEl = document.getElementById('estimationHeading');
+  if (headingEl && i18n) {
+    headingEl.textContent = i18n.t('est.heading', { name: displayName });
+  } else {
+    document.getElementById('estimationUserName').textContent = user.name || 'à vous';
+  }
+  document.getElementById('estimationHeaderMeta').textContent = `${user.name || user.email}`;
 
   document.getElementById('btnSwitchAccount').addEventListener('click', () => {
     core.clearSession();
@@ -25,7 +38,7 @@
   core.renderAssessmentForm(
     document.getElementById('estimationPageForm'),
     user.assessmentAnswers,
-    'Enregistrer et commencer mes pauses',
+    i18n ? i18n.t('est.submit') : 'Enregistrer et commencer mes pauses',
     async (answers) => {
       user.assessmentAnswers = answers;
       user.physicalLevel = core.computePhysicalLevel(answers);

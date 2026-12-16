@@ -774,7 +774,9 @@ window.CadenceCore = (() => {
   }
 
   function renderAssessmentForm(formEl, currentAnswers, submitLabel, onSubmit) {
-    const htmlQuestions = ASSESSMENT_QUESTIONS.map((q) => {
+    const i18n = window.CadenceI18n;
+    const htmlQuestions = ASSESSMENT_QUESTIONS.map((rawQ) => {
+      const q = i18n ? i18n.getQuestionCopy(rawQ) : rawQ;
       const sortedOpts = [...q.options].sort((a, b) => a.score - b.score);
       const selectedVal = currentAnswers?.[q.id] || '';
       const matchedOpt = sortedOpts.find((o) => o.value === selectedVal);
@@ -790,7 +792,7 @@ window.CadenceCore = (() => {
             <span class="assessment-q-title">${q.label}</span>
             <span class="slider-current-title">${currentOpt.title}</span>
           </div>
-          <p class="slider-current-sub">${currentOpt.sub}</p>
+          ${currentOpt.sub ? `<p class="slider-current-sub">${currentOpt.sub}</p>` : '<p class="slider-current-sub" hidden></p>'}
           <input
             type="range"
             class="assessment-range"
@@ -821,7 +823,8 @@ window.CadenceCore = (() => {
     formEl.querySelectorAll('.assessment-range').forEach((slider) => {
       slider.addEventListener('input', () => {
         const qId = slider.dataset.questionId;
-        const q = ASSESSMENT_QUESTIONS.find((item) => item.id === qId);
+        const rawQ = ASSESSMENT_QUESTIONS.find((item) => item.id === qId);
+        const q = rawQ && i18n ? i18n.getQuestionCopy(rawQ) : rawQ;
         const score = Number(slider.value);
         const opt = q?.options.find((o) => o.score === score);
         const card = slider.closest('.assessment-slider-card');
@@ -830,7 +833,10 @@ window.CadenceCore = (() => {
           const titleEl = card.querySelector('.slider-current-title');
           const subEl = card.querySelector('.slider-current-sub');
           if (titleEl) titleEl.textContent = opt.title;
-          if (subEl) subEl.textContent = opt.sub;
+          if (subEl) {
+            subEl.textContent = opt.sub || '';
+            subEl.hidden = !opt.sub;
+          }
         }
       });
     });

@@ -616,12 +616,20 @@ export async function listVoices() {
   if (res.rows.length === 0) {
     await tursoExecute(
       `INSERT OR IGNORE INTO ${VOICES_TABLE} (id, name, voice_id) VALUES (?, ?, ?)`,
-      ['default', 'Jaoued', '']
+      ['default', 'Jaoued (Fr)', '']
     );
     return fallback;
   }
-  return res.rows.map((r) => {
-    const formattedName = formatVoiceDisplayName(r.name);
+
+  const updates = [];
+  const list = res.rows.map((r) => {
+    const rawName = String(r.name || 'Voix').trim();
+    const formattedName = formatVoiceDisplayName(rawName);
+    if (r.id !== undefined && r.id !== null && rawName !== formattedName) {
+      updates.push(
+        tursoExecute(`UPDATE ${VOICES_TABLE} SET name = ? WHERE id = ?`, [formattedName, String(r.id)]).catch(() => {})
+      );
+    }
     return {
       id: String(r.id || r.voice_id || 'default'),
       name: formattedName,
@@ -629,4 +637,9 @@ export async function listVoices() {
       lang: getVoiceLangCode(formattedName)
     };
   });
+
+  if (updates.length > 0) {
+    await Promise.all(updates);
+  }
+  return list;
 }

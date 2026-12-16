@@ -2,8 +2,28 @@
   'use strict';
 
   const core = window.CadenceCore;
+  const i18n = window.CadenceI18n;
   const LEVEL_PROFILES = core.LEVEL_PROFILES;
   const EXERCISES = window.CADENCE_EXERCISES;
+
+  const tr = (key, vars) => (i18n ? i18n.t(key, vars) : key);
+
+  function getLocalizedLevelProfile(levelKey) {
+    const base = LEVEL_PROFILES[levelKey] || LEVEL_PROFILES.modere;
+    return i18n ? i18n.getLevelProfile(levelKey, base) : base;
+  }
+
+  function updateTodayDateLabel() {
+    const lang = i18n ? i18n.getLanguage() : 'fr';
+    const bcp = window.CadenceAI?.parseVoiceLanguage?.(`(${lang})`)?.bcp47 || lang;
+    const fmt = new Intl.DateTimeFormat(bcp, {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short'
+    }).format(new Date());
+    const el = $('#todayDateLabel');
+    if (el) el.textContent = fmt.toUpperCase();
+  }
 
   let authMode = 'email';
   let currentUser = null;
@@ -170,25 +190,23 @@
     const pwdInput = $('#authPassword');
     pwdInput.required = isLogin || isReg;
     pwdInput.minLength = isReg ? 8 : 1;
-    pwdInput.placeholder = isReg
-      ? '8 caractères, majuscule, chiffre, spécial'
-      : 'Votre mot de passe';
+    pwdInput.placeholder = isReg ? tr('auth.pwdCreatePlaceholder') : tr('auth.pwdPlaceholder');
     pwdInput.autocomplete = isReg ? 'new-password' : 'current-password';
-    $('#authPasswordLabel').textContent = isReg ? 'Créer un mot de passe' : 'Mot de passe';
+    $('#authPasswordLabel').textContent = isReg ? tr('auth.pwdCreateLabel') : tr('auth.pwdLabel');
 
     if (isEmail) {
-      $('#authStepLabel').textContent = 'Connexion ou inscription';
-      $('#authStepTitle').textContent = 'Entrez votre e-mail';
-      $('#btnAuthSubmitText').textContent = 'Suivant';
+      $('#authStepLabel').textContent = tr('auth.stepEmailLabel');
+      $('#authStepTitle').textContent = tr('auth.stepEmailTitle');
+      $('#btnAuthSubmitText').textContent = tr('auth.next');
       pwdInput.value = '';
     } else if (isLogin) {
-      $('#authStepLabel').textContent = 'Compte trouvé';
-      $('#authStepTitle').textContent = 'Entrez votre mot de passe';
-      $('#btnAuthSubmitText').textContent = 'Se connecter';
+      $('#authStepLabel').textContent = tr('auth.stepLoginLabel');
+      $('#authStepTitle').textContent = tr('auth.stepLoginTitle');
+      $('#btnAuthSubmitText').textContent = tr('auth.loginBtn');
     } else {
-      $('#authStepLabel').textContent = 'Nouveau compte';
-      $('#authStepTitle').textContent = 'Complétez votre profil';
-      $('#btnAuthSubmitText').textContent = 'Créer mon compte';
+      $('#authStepLabel').textContent = tr('auth.stepRegLabel');
+      $('#authStepTitle').textContent = tr('auth.stepRegTitle');
+      $('#btnAuthSubmitText').textContent = tr('auth.registerBtn');
     }
 
     $('#authError').hidden = true;
@@ -245,24 +263,42 @@
     const voiceSel = $('#selectCoachVoice');
     if (!voiceSel || !availableVoices.length) return;
     const userLang = core.normalizeLanguageCode(currentUser?.language);
-    const preferred = availableVoices
-      .filter((v) => core.getVoiceLangCode(v.name) === userLang)
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-    const others = availableVoices
-      .filter((v) => core.getVoiceLangCode(v.name) !== userLang)
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    const groupsMap = new Map();
+    availableVoices.forEach((v) => {
+      const langCode = core.getVoiceLangCode(v.name);
+      if (!groupsMap.has(langCode)) groupsMap.set(langCode, []);
+      groupsMap.get(langCode).push(v);
+    });
+
+    const baseOrder = i18n?.LANG_ORDER || ['fr', 'en', 'ja', 'de', 'es', 'it', 'pt', 'ko', 'zh', 'ar'];
+    const langCodes = [...groupsMap.keys()].sort((a, b) => {
+      if (a === userLang && b !== userLang) return -1;
+      if (b === userLang && a !== userLang) return 1;
+      const ia = baseOrder.indexOf(a);
+      const ib = baseOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
 
     const renderOpts = (list) =>
-      list.map((v) => `<option value="${esc(v.voiceId || '')}">${esc(v.name || 'Voix (Fr)')}</option>`).join('');
+      [...list]
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+        .map((v) => `<option value="${esc(v.voiceId || '')}">${esc(v.name || 'Voix (Fr)')}</option>`)
+        .join('');
 
-    if (preferred.length && others.length) {
-      voiceSel.innerHTML = `
-        <optgroup label="Voix de votre langue">${renderOpts(preferred)}</optgroup>
-        <optgroup label="Autres langues">${renderOpts(others)}</optgroup>
-      `;
+    if (langCodes.length > 1) {
+      voiceSel.innerHTML = langCodes
+        .map((code) => {
+          const langLabel = i18n ? i18n.getLangDisplayName(code) : code.toUpperCase();
+          return `<optgroup label="${esc(langLabel)}">${renderOpts(groupsMap.get(code))}</optgroup>`;
+        })
+        .join('');
     } else {
-      voiceSel.innerHTML = renderOpts([...preferred, ...others]);
+      voiceSel.innerHTML = renderOpts(availableVoices);
     }
+
     const desiredId = String(currentUser?.voiceId || '');
     const allOpts = Array.from(voiceSel.options);
     if (desiredId && allOpts.some((o) => o.value === desiredId)) {
@@ -305,6 +341,11 @@
       core.persistUser(currentUser);
     }
 
+    if (i18n) {
+      i18n.setLanguage(core.normalizeLanguageCode(currentUser.language));
+      i18n.applyPageTranslations();
+    }
+    updateTodayDateLabel();
     loadAvailableVoices();
 
     timersReady = false;
@@ -450,12 +491,10 @@
   function updateSitDisplay() {
     $('#sitTimerDisplay').textContent = formatMMSS(sitRemainingSec);
     updateGauge($('#sitGaugeFill'), sitRemainingSec, SIT_TOTAL_SEC);
-    $('#sitTimerStatus').textContent = sitRunning
-      ? 'Cycle de 45 min en cours'
-      : 'Toutes les 45 minutes';
+    $('#sitTimerStatus').textContent = sitRunning ? tr('today.cycleRunning') : tr('today.every45');
     $('#btnToggleSitTimer').querySelector('span').textContent = sitRunning
-      ? 'Mettre en pause'
-      : 'Activer le rappel';
+      ? tr('today.pauseReminder')
+      : tr('today.enableReminder');
   }
 
   function recommendExerciseAfterTimer() {
@@ -531,12 +570,30 @@
   }
 
   function renderExercises() {
-    const profile = LEVEL_PROFILES[currentUser.physicalLevel] || LEVEL_PROFILES.modere;
+    const lvlKey = currentUser.physicalLevel || 'modere';
+    const profile = getLocalizedLevelProfile(lvlKey);
     const ordered = getSortedExercises().slice(0, 4);
+
+    if (i18n && i18n.getLanguage() !== 'fr') {
+      i18n.prefetchZoneExercises(ordered, lvlKey, () => {
+        if (currentUser) {
+          renderExercises();
+          if (activeExercise && activeViewId === 'view-coach') {
+            const loc = i18n.getLocalizedExerciseVariant(activeExercise, lvlKey, getUserVariant(activeExercise));
+            $('#activeExZone').textContent = `${loc.zoneLabel} · ${loc.durationLabel}`;
+            $('#activeExTitle').textContent = loc.title;
+            $('#activeExInstructions').textContent = loc.instructions;
+          }
+        }
+      });
+    }
 
     $('#exerciseList').innerHTML = ordered
       .map((ex) => {
-        const variant = getUserVariant(ex);
+        const baseVar = getUserVariant(ex);
+        const variant = i18n
+          ? i18n.getLocalizedExerciseVariant(ex, lvlKey, baseVar)
+          : { ...baseVar, zoneLabel: ex.zoneLabel };
         const count = Number(
           currentUser.completedTodayCounts?.[ex.id] ??
           (currentUser.completedTodayIds.includes(ex.id) ? 1 : 0)
@@ -545,18 +602,18 @@
           <article class="exercise-row js-launch-ex" data-ex-id="${ex.id}" role="button" tabindex="0">
             <div>
               <div class="ex-top-meta">
-                <span class="ex-duration tabular">${ex.zoneLabel} · ${variant.durationLabel}</span>
+                <span class="ex-duration tabular">${esc(variant.zoneLabel)} · ${variant.durationLabel}</span>
                 <div style="display:flex; gap: 0.4rem; align-items:center;">
-                  <span class="badge-level">${profile.difficultyTag}</span>
-                  ${count > 0 ? `<span class="badge-done">Réalisé ${count} fois</span>` : ''}
+                  <span class="badge-level">${esc(profile.difficultyTag)}</span>
+                  ${count > 0 ? `<span class="badge-done">${esc(tr('ex.doneCount', { count }))}</span>` : ''}
                 </div>
               </div>
-              <div class="ex-title">${variant.title}</div>
-              <p class="ex-sub">${variant.instructions}</p>
+              <div class="ex-title">${esc(variant.title)}</div>
+              <p class="ex-sub">${esc(variant.instructions)}</p>
             </div>
             <div class="ex-bottom-row">
-              <span class="muted tabular">+${variant.points} pts</span>
-              <span class="ex-action-btn">${count > 0 ? 'Refaire' : 'Commencer'}</span>
+              <span class="muted tabular">${esc(tr('ex.pts', { pts: variant.points }))}</span>
+              <span class="ex-action-btn">${esc(count > 0 ? tr('ex.redo') : tr('ex.start'))}</span>
             </div>
           </article>
         `;
@@ -585,19 +642,19 @@
     const el = $('#liveCheckStatus');
     if (!el) return;
     if (exCompletedInSession) {
-      el.textContent = 'Séance terminée';
+      el.textContent = tr('session.liveDone');
       return;
     }
     if (!cameraStream) {
-      el.textContent = 'Vérif auto 5 s : caméra OFF';
+      el.textContent = tr('session.liveOff');
       return;
     }
     if (!exRunning) {
-      el.textContent = 'Vérif auto 5 s prête';
+      el.textContent = tr('session.liveReady');
       return;
     }
     const nextIn = 5 - (exElapsedSec % 5);
-    el.textContent = aiCheckInFlight ? 'Analyse en cours…' : `Prochaine vérif : ${nextIn} s`;
+    el.textContent = aiCheckInFlight ? tr('session.liveAnalyzing') : tr('session.liveNext', { s: nextIn });
   }
 
   function getMinCompleteSec() {
@@ -617,9 +674,9 @@
     );
     if (!ready) {
       const waitLeft = Math.max(1, minSec - exElapsedSec);
-      btn.querySelector('span').textContent = `Reste ${waitLeft} s`;
+      btn.querySelector('span').textContent = tr('session.waitLeft', { s: waitLeft });
     } else {
-      btn.querySelector('span').textContent = alreadyDone ? 'Refaire (0 pt)' : "J'ai terminé";
+      btn.querySelector('span').textContent = alreadyDone ? tr('session.redoZero') : tr('session.done');
     }
   }
 
@@ -640,20 +697,24 @@
       downBanner.innerHTML = '';
     }
     activeExercise = ex;
-    const variant = getUserVariant(ex);
+    const lvlKey = currentUser?.physicalLevel || 'modere';
+    const baseVar = getUserVariant(ex);
+    const variant = i18n
+      ? i18n.getLocalizedExerciseVariant(ex, lvlKey, baseVar)
+      : { ...baseVar, zoneLabel: ex.zoneLabel };
     exRemainingSec = variant.durationSec;
     exTotalSec = variant.durationSec;
 
-    $('#activeExZone').textContent = `${ex.zoneLabel} · ${variant.durationLabel}`;
+    $('#activeExZone').textContent = `${variant.zoneLabel} · ${variant.durationLabel}`;
     $('#activeExTitle').textContent = variant.title;
     $('#activeExInstructions').textContent = variant.instructions;
     $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
     updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
 
     $('#btnStartExercise').disabled = false;
-    $('#btnStartExText').textContent = 'Démarrer';
+    $('#btnStartExText').textContent = tr('session.start');
     updateCompleteButtonState();
-    $('#aiFeedbackText').textContent = 'Démarrez l’exercice : le coach vérifie votre posture toutes les 5 secondes si la caméra est activée.';
+    $('#aiFeedbackText').textContent = tr('session.defaultHint');
     updateLiveCheckLabel();
     saveTimerState();
   }
@@ -901,7 +962,7 @@
     }
     $('#coachVideo').srcObject = null;
     viewport.setAttribute('data-camera-state', 'off');
-    $('#btnCameraText').textContent = 'Activer la caméra';
+    $('#btnCameraText').textContent = tr('session.camOnBtn');
     updateLiveCheckLabel();
   }
 
@@ -924,7 +985,7 @@
       video.srcObject = cameraStream;
       await video.play().catch(() => {});
       viewport.setAttribute('data-camera-state', 'active');
-      $('#btnCameraText').textContent = 'Couper la caméra';
+      $('#btnCameraText').textContent = tr('session.camOffBtn');
       updateLiveCheckLabel();
       return true;
     } catch {
@@ -1064,7 +1125,7 @@
     voiceEnabled = !voiceEnabled;
     const btn = $('#btnToggleVoice');
     if (btn) {
-      btn.textContent = voiceEnabled ? 'Voix : ON' : 'Voix : OFF';
+      btn.textContent = voiceEnabled ? tr('session.voiceOn') : tr('session.voiceOff');
       btn.setAttribute('aria-pressed', String(voiceEnabled));
     }
     if (!voiceEnabled) {
@@ -1085,13 +1146,15 @@
     if (resetEl) {
       const weekStr = currentUser?.lastResetWeek;
       const d = weekStr ? new Date(`${weekStr}T00:00:00Z`) : new Date();
-      const fmt = new Intl.DateTimeFormat('fr-FR', {
+      const lang = i18n ? i18n.getLanguage() : 'fr';
+      const bcp = window.CadenceAI?.parseVoiceLanguage?.(`(${lang})`)?.bcp47 || lang;
+      const fmt = new Intl.DateTimeFormat(bcp, {
         weekday: 'long',
         day: 'numeric',
         month: 'short',
         timeZone: 'UTC'
       }).format(d);
-      resetEl.textContent = `Dernier reset : ${fmt} (chaque lundi)`;
+      resetEl.textContent = tr('social.lastReset', { date: fmt });
     }
 
     const friends = Array.isArray(data?.friends) && data.friends.length
@@ -1149,7 +1212,7 @@
 
     const emptyHint =
       friends.length <= 1
-        ? `<p class="muted" style="font-size: 0.86rem; margin-top: 0.75rem;">Aucun ami ajouté pour le moment. Seules les personnes que vous connaissez et ajoutez apparaissent dans ce classement.</p>`
+        ? `<p class="muted" style="font-size: 0.86rem; margin-top: 0.75rem;">${esc(tr('social.empty'))}</p>`
         : '';
 
     $('#leaderboardList').innerHTML =
@@ -1163,7 +1226,7 @@
             ${
               p.isUser
                 ? '<span></span>'
-                : `<button type="button" class="btn-link-muted js-friend-remove" data-email="${esc(p.email)}" title="Retirer">Retirer</button>`
+                : `<button type="button" class="btn-link-muted js-friend-remove" data-email="${esc(p.email)}" title="${esc(tr('social.remove'))}">${esc(tr('social.remove'))}</button>`
             }
           </div>
         `
@@ -1185,7 +1248,7 @@
     $('#statPoints').textContent = currentUser.points;
     $('#statBreaks').textContent = currentUser.breaks;
     $('#statMinutes').textContent = currentUser.minutes;
-    $('#levelBadge').textContent = `NIVEAU ${String(level).padStart(2, '0')}`;
+    $('#levelBadge').textContent = tr('stats.level', { n: String(level).padStart(2, '0') });
     $('#levelProgressBar').style.width = `${progress}%`;
 
     const friendsData = await core.fetchFriends(currentUser.email);
@@ -1199,9 +1262,10 @@
         .map(([zone, meta]) => {
           const pts = Number(catPts[zone] || 0);
           const mins = Number(catMin[zone] || 0);
+          const label = i18n ? tr(`cat.${zone}`) : meta.label;
           return `
             <div class="category-stat-tile">
-              <span class="meta-label">${meta.label}</span>
+              <span class="meta-label">${esc(label)}</span>
               <strong style="display:block; margin-top: 0.3rem; font-size: 1.05rem;">${pts} pts · ${mins} min</strong>
             </div>
           `;
@@ -1252,9 +1316,13 @@
   }
 
   function renderProfileSettings() {
-    const profile = LEVEL_PROFILES[currentUser.physicalLevel] || LEVEL_PROFILES.modere;
+    const profile = getLocalizedLevelProfile(currentUser.physicalLevel || 'modere');
     $('#headerProfileBadge').textContent = profile.badge;
     $('#heroUserName').textContent = currentUser.name;
+    const helloEl = $('#todayDateLabel')?.parentElement?.querySelector('h1');
+    if (helloEl && i18n) {
+      helloEl.innerHTML = tr('today.hello', { name: `<span id="heroUserName">${esc(currentUser.name)}</span>` });
+    }
     $('#heroConditionSummary').textContent = `${profile.title} · ${profile.summary}`;
     $('#profileAccountMeta').textContent = `${currentUser.name} // ${currentUser.email}`.toUpperCase();
     $('#profileLevelTitle').textContent = profile.title;
@@ -1282,7 +1350,7 @@
     core.renderAssessmentForm(
       $('#settingsAssessmentForm'),
       currentUser.assessmentAnswers,
-      'Enregistrer mes préférences',
+      tr('settings.saveBtn'),
       async (answers) => {
         currentUser.assessmentAnswers = answers;
         currentUser.physicalLevel = core.computePhysicalLevel(answers);
@@ -1354,12 +1422,18 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    const fmt = new Intl.DateTimeFormat('fr-FR', {
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short'
-    }).format(new Date());
-    $('#todayDateLabel').textContent = fmt.toUpperCase();
+    if (i18n) {
+      i18n.applyPageTranslations();
+    }
+    updateTodayDateLabel();
+
+    $('#authLanguage')?.addEventListener('change', (e) => {
+      if (i18n) {
+        i18n.setLanguage(core.normalizeLanguageCode(e.target.value));
+        i18n.applyPageTranslations();
+        setAuthMode(authMode);
+      }
+    });
 
     $('#btnChangeEmail')?.addEventListener('click', () => {
       setAuthMode('email');
@@ -1445,7 +1519,15 @@
     $('#selectAccountLanguage')?.addEventListener('change', async (e) => {
       if (!currentUser) return;
       currentUser.language = core.normalizeLanguageCode(e.target.value);
+      if (i18n) {
+        i18n.setLanguage(currentUser.language);
+        i18n.applyPageTranslations();
+      }
+      updateTodayDateLabel();
+      syncUserInterface();
       renderVoiceSelector();
+      const vBtn = $('#btnToggleVoice');
+      if (vBtn) vBtn.textContent = voiceEnabled ? tr('session.voiceOn') : tr('session.voiceOff');
       await core.persistUser(currentUser);
     });
     $('#selectCoachStyle')?.addEventListener('change', async (e) => {

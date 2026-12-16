@@ -36,37 +36,37 @@
 
       <div class="auth-layout">
         <div class="auth-intro-cell">
-          <span class="meta-label">Bien-être au bureau</span>
-          <h1>Des exercices adaptés à votre forme.</h1>
-          <p>
+          <span class="meta-label" data-i18n="auth.meta">Bien-être au bureau</span>
+          <h1 data-i18n="auth.headline">Des exercices adaptés à votre forme.</h1>
+          <p data-i18n="auth.intro">
             Créez votre compte pour renseigner votre condition physique et obtenir des exercices sur mesure contre les douleurs de dos, la fatigue des yeux et les jambes lourdes.
           </p>
         </div>
 
         <div class="auth-form-cell">
           <div class="auth-step-head">
-            <span class="meta-label" id="authStepLabel">Connexion ou inscription</span>
-            <h2 id="authStepTitle" style="margin-top: 0.3rem;">Entrez votre e-mail</h2>
+            <span class="meta-label" id="authStepLabel" data-i18n="auth.stepEmailLabel">Connexion ou inscription</span>
+            <h2 id="authStepTitle" style="margin-top: 0.3rem;" data-i18n="auth.stepEmailTitle">Entrez votre e-mail</h2>
           </div>
 
           <div class="auth-email-bar" id="authChosenEmailBar" hidden>
             <span id="authChosenEmailText" style="font-size: 0.9rem; font-weight: 600; word-break: break-all;"></span>
-            <button type="button" class="btn-link-muted" id="btnChangeEmail">Modifier</button>
+            <button type="button" class="btn-link-muted" id="btnChangeEmail" data-i18n="auth.changeEmail">Modifier</button>
           </div>
 
           <form id="authForm" class="form-stack">
             <div id="emailFieldGroup">
-              <label for="authEmail" class="field-label">Adresse e-mail</label>
-              <input type="email" id="authEmail" class="field-control" required placeholder="nom@exemple.com" autocomplete="email" />
+              <label for="authEmail" class="field-label" data-i18n="auth.emailLabel">Adresse e-mail</label>
+              <input type="email" id="authEmail" class="field-control" required placeholder="nom@exemple.com" data-i18n-placeholder="auth.emailPlaceholder" autocomplete="email" />
             </div>
 
             <div id="registerNameField" hidden>
-              <label for="authName" class="field-label">Prénom</label>
-              <input type="text" id="authName" class="field-control" placeholder="Ex : Alex" autocomplete="given-name" />
+              <label for="authName" class="field-label" data-i18n="auth.nameLabel">Prénom</label>
+              <input type="text" id="authName" class="field-control" placeholder="Ex : Alex" data-i18n-placeholder="auth.namePlaceholder" autocomplete="given-name" />
             </div>
 
             <div id="registerLanguageField" hidden>
-              <label for="authLanguage" class="field-label">Langue</label>
+              <label for="authLanguage" class="field-label" data-i18n="auth.langLabel">Langue</label>
               <select id="authLanguage" class="field-control">
                 <option value="fr" selected>Français (Fr)</option>
                 <option value="en">English (En)</option>
@@ -98,11 +98,11 @@
                 </button>
               </div>
               <ul class="password-rules" id="passwordRulesBox" aria-live="polite" hidden>
-                <li data-rule="length">8 caractères minimum</li>
-                <li data-rule="upper">1 majuscule (A-Z)</li>
-                <li data-rule="lower">1 minuscule (a-z)</li>
-                <li data-rule="digit">1 chiffre (0-9)</li>
-                <li data-rule="special">1 caractère spécial (!@#$…)</li>
+                <li data-rule="length" data-i18n="auth.ruleLen">8 caractères minimum</li>
+                <li data-rule="upper" data-i18n="auth.ruleUpper">1 majuscule (A-Z)</li>
+                <li data-rule="lower" data-i18n="auth.ruleLower">1 minuscule (a-z)</li>
+                <li data-rule="digit" data-i18n="auth.ruleDigit">1 chiffre (0-9)</li>
+                <li data-rule="special" data-i18n="auth.ruleSpecial">1 caractère spécial (!@#$…)</li>
               </ul>
             </div>
 
@@ -129,10 +129,10 @@
           </div>
 
           <nav class="desktop-nav" aria-label="Navigation principale">
-            <button type="button" class="nav-link" data-nav-target="view-today" aria-selected="true">Pauses</button>
-            <button type="button" class="nav-link" data-nav-target="view-stats" aria-selected="false">Progrès</button>
-            <button type="button" class="nav-link" data-nav-target="view-social" aria-selected="false">Social</button>
-            <button type="button" class="nav-link" data-nav-target="view-profile" aria-selected="false">Paramètres</button>
+            <button type="button" class="nav-link" data-nav-target="view-today" aria-selected="true" data-i18n="nav.pauses">Pauses</button>
+            <button type="button" class="nav-link" data-nav-target="view-stats" aria-selected="false" data-i18n="nav.stats">Progrès</button>
+            <button type="button" class="nav-link" data-nav-target="view-social" aria-selected="false" data-i18n="nav.social">Social</button>
+            <button type="button" class="nav-link" data-nav-target="view-profile" aria-selected="false" data-i18n="nav.settings">Paramètres</button>
           </nav>
 
           <div class="header-status" id="headerProfileBadge">Modéré</div>
@@ -154,7 +154,7 @@
 
             <aside class="hardware-timer-cell" aria-label="Rappel de pause">
               <div class="hardware-clock-head">
-                <span class="meta-label">Prochaine pause</span>
+                <span class="meta-label" data-i18n="today.nextBreak">Prochaine pause</span>
                 <span class="meta-label" id="sitTimerStatus">Toutes les 45 min</span>
               </div>
 
@@ -165,7 +165,7 @@
               </div>
 
               <button type="button" class="btn btn-primary" id="btnToggleSitTimer">
-                <span>Activer le rappel</span>
+                <span data-i18n="today.enableReminder">Activer le rappel</span>
               </button>
             </aside>
 
@@ -173,19 +173,19 @@
               <div class="filter-bar" id="zoneSelector" role="radiogroup" aria-label="Zone ciblée">
                 <label class="zone-tab">
                   <input type="radio" name="zone" value="dos" checked />
-                  <span>Dos et nuque</span>
+                  <span data-i18n="zone.dos">Dos et nuque</span>
                 </label>
                 <label class="zone-tab">
                   <input type="radio" name="zone" value="yeux" />
-                  <span>Yeux fatigués</span>
+                  <span data-i18n="zone.yeux">Yeux fatigués</span>
                 </label>
                 <label class="zone-tab">
                   <input type="radio" name="zone" value="jambes" />
-                  <span>Jambes lourdes</span>
+                  <span data-i18n="zone.jambes">Jambes lourdes</span>
                 </label>
                 <label class="zone-tab">
                   <input type="radio" name="zone" value="global" />
-                  <span>Tout relâcher</span>
+                  <span data-i18n="zone.global">Tout relâcher</span>
                 </label>
               </div>
 
@@ -204,9 +204,9 @@
           <section class="session-layout">
             <div class="session-panel">
               <div class="session-nav-top">
-                <button type="button" class="btn btn-compact" id="btnBackToPauses">← Retour</button>
+                <button type="button" class="btn btn-compact" id="btnBackToPauses" data-i18n="session.back">← Retour</button>
                 <button type="button" class="btn btn-compact" id="btnToggleVoice" aria-pressed="true">Voix : ON</button>
-                <button type="button" class="btn btn-compact" id="btnNextExercise">Autre exercice →</button>
+                <button type="button" class="btn btn-compact" id="btnNextExercise" data-i18n="session.nextEx">Autre exercice →</button>
               </div>
               <span class="meta-label" id="activeExZone">Dos et nuque · 2 min</span>
               <h2 id="activeExTitle" style="margin-top: 0.45rem;">Ouverture thoracique debout</h2>
@@ -215,7 +215,7 @@
               </p>
 
               <div class="session-clock-wrap">
-                <span class="meta-label" style="margin-bottom: 0.35rem;">Temps restant</span>
+                <span class="meta-label" style="margin-bottom: 0.35rem;" data-i18n="session.timeLeft">Temps restant</span>
                 <div class="digital-readout" id="exTimerDisplay">02:00</div>
                 <div class="hardware-gauge" style="margin-top: 0.85rem;">
                   <div class="hardware-gauge-fill" id="exGaugeFill"></div>
@@ -238,8 +238,8 @@
                 <canvas id="coachCanvas" hidden></canvas>
 
                 <div class="camera-off-note" id="cameraOffPlaceholder">
-                  <h3>Caméra désactivée</h3>
-                  <p>
+                  <h3 data-i18n="session.camOffTitle">Caméra désactivée</h3>
+                  <p data-i18n="session.camOffDesc">
                     Activez la caméra uniquement si vous souhaitez une vérification instantanée de votre posture. Aucune vidéo n'est enregistrée.
                   </p>
                 </div>
@@ -247,16 +247,16 @@
 
               <div class="camera-controls">
                 <button type="button" class="btn" id="btnToggleCamera">
-                  <span id="btnCameraText">Activer la caméra</span>
+                  <span id="btnCameraText" data-i18n="session.camOnBtn">Activer la caméra</span>
                 </button>
                 <button type="button" class="btn btn-ink" id="btnAnalyzePosture">
-                  <span>Vérifier posture</span>
+                  <span data-i18n="session.checkPosture">Vérifier posture</span>
                 </button>
               </div>
 
               <div class="coach-bubble" id="aiFeedbackBox">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">
-                  <span class="meta-label">Conseil du coach</span>
+                  <span class="meta-label" data-i18n="session.coachAdvice">Conseil du coach</span>
                   <span class="meta-label tabular" id="liveCheckStatus">Vérif auto 5 s (caméra)</span>
                 </div>
                 <p id="aiFeedbackText">
@@ -276,7 +276,7 @@
         <div class="wrap">
           <div class="stats-cards">
             <div class="stat-card is-highlight">
-              <span class="meta-label">Points cumulés</span>
+              <span class="meta-label" data-i18n="stats.points">Points cumulés</span>
               <span class="stat-val" id="statPoints">0</span>
               <div class="meter-track">
                 <div class="meter-fill" id="levelProgressBar"></div>
@@ -285,12 +285,12 @@
             </div>
 
             <div class="stat-card">
-              <span class="meta-label">Pauses validées</span>
+              <span class="meta-label" data-i18n="stats.breaks">Pauses validées</span>
               <span class="stat-val" id="statBreaks">0</span>
             </div>
 
             <div class="stat-card">
-              <span class="meta-label">Minutes actives</span>
+              <span class="meta-label" data-i18n="stats.minutes">Minutes actives</span>
               <span class="stat-val" id="statMinutes">0</span>
             </div>
           </div>
@@ -303,9 +303,9 @@
       <main class="view-panel" id="view-social">
         <div class="wrap">
           <div class="dashboard-intro" style="margin-bottom: 1.5rem;">
-            <span class="meta-label">Cercle privé</span>
-            <h1>Social &amp; amis</h1>
-            <p>
+            <span class="meta-label" data-i18n="social.kicker">Cercle privé</span>
+            <h1 data-i18n="social.title">Social &amp; amis</h1>
+            <p data-i18n="social.desc">
               Ajoutez vos collègues ou amis par e-mail pour partager votre régularité sans exposer vos données aux inconnus.
             </p>
           </div>
@@ -313,17 +313,17 @@
           <div class="challenge-wrap" style="margin-top: 0;">
             <div class="section-bar">
               <div>
-                <h3>Classement entre amis</h3>
+                <h3 data-i18n="social.boardTitle">Classement entre amis</h3>
                 <span class="meta-label" id="socialLastResetLabel" style="display: block; margin-top: 0.2rem;">Dernier reset : lundi 7 déc. (chaque lundi)</span>
               </div>
               <button type="button" class="btn" id="btnShareChallenge" style="padding: 0.5rem 1rem;">
-                <span>Partager mon invitation</span>
+                <span data-i18n="social.share">Partager mon invitation</span>
               </button>
             </div>
 
             <form id="friendAddForm" class="friend-add-form">
-              <input type="email" id="friendEmailInput" class="field-control" required placeholder="E-mail de votre ami(e)…" />
-              <button type="submit" class="btn btn-primary">Ajouter un ami</button>
+              <input type="email" id="friendEmailInput" class="field-control" required placeholder="E-mail de votre ami(e)…" data-i18n-placeholder="social.friendPlaceholder" />
+              <button type="submit" class="btn btn-primary" data-i18n="social.addBtn">Ajouter un ami</button>
             </form>
             <p class="muted" id="friendActionMsg" style="font-size: 0.86rem; margin-top: 0.5rem;" hidden></p>
 
@@ -345,14 +345,14 @@
               <div class="settings-prefs-block">
                 <label class="setting-toggle-row" for="toggleAutoCamera">
                   <span>
-                    <strong class="setting-toggle-title">Caméra automatique</strong>
-                    <span class="setting-toggle-sub">Active la caméra dès l’ouverture d’une séance.</span>
+                    <strong class="setting-toggle-title" data-i18n="settings.autoCamTitle">Caméra automatique</strong>
+                    <span class="setting-toggle-sub" data-i18n="settings.autoCamSub">Active la caméra dès l’ouverture d’une séance.</span>
                   </span>
                   <input type="checkbox" id="toggleAutoCamera" class="toggle-switch" />
                 </label>
 
                 <div>
-                  <label for="selectAccountLanguage" class="field-label">Langue</label>
+                  <label for="selectAccountLanguage" class="field-label" data-i18n="settings.langLabel">Langue</label>
                   <select id="selectAccountLanguage" class="field-control">
                     <option value="fr">Français (Fr)</option>
                     <option value="en">English (En)</option>
@@ -368,47 +368,47 @@
                 </div>
 
                 <div>
-                  <label for="selectCoachStyle" class="field-label">Personnalité du coach</label>
+                  <label for="selectCoachStyle" class="field-label" data-i18n="settings.coachStyleLabel">Personnalité du coach</label>
                   <select id="selectCoachStyle" class="field-control">
-                    <option value="default">Par défaut (bienveillant)</option>
-                    <option value="teasing">Taquin (cru &amp; cash)</option>
-                    <option value="custom">Personnalisé</option>
+                    <option value="default" data-i18n="settings.styleDefault">Par défaut (bienveillant)</option>
+                    <option value="teasing" data-i18n="settings.styleTeasing">Taquin (cru &amp; cash)</option>
+                    <option value="custom" data-i18n="settings.styleCustom">Personnalisé</option>
                   </select>
                 </div>
 
                 <div id="customCoachContextGroup" hidden>
-                  <label for="customCoachContext" class="field-label">Style personnalisé du coach</label>
-                  <input type="text" id="customCoachContext" class="field-control" maxlength="220" placeholder="Ex : Coach sportif calme, positif et très précis" />
+                  <label for="customCoachContext" class="field-label" data-i18n="settings.customLabel">Style personnalisé du coach</label>
+                  <input type="text" id="customCoachContext" class="field-control" maxlength="220" placeholder="Ex : Coach sportif calme, positif et très précis" data-i18n-placeholder="settings.customPlaceholder" />
                 </div>
 
                 <div>
-                  <label for="selectCoachVoice" class="field-label">Voix du coach</label>
+                  <label for="selectCoachVoice" class="field-label" data-i18n="settings.voiceLabel">Voix du coach</label>
                   <div style="display: flex; gap: 0.5rem; align-items: center;">
                     <select id="selectCoachVoice" class="field-control" style="flex: 1;">
-                      <option value="">Voix par défaut</option>
+                      <option value="">Jaoued (Fr)</option>
                     </select>
-                    <button type="button" class="btn btn-compact" id="btnTestCoachVoice">Tester</button>
+                    <button type="button" class="btn btn-compact" id="btnTestCoachVoice" data-i18n="settings.testVoice">Tester</button>
                   </div>
                 </div>
               </div>
 
               <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.65rem;">
                 <button type="button" class="btn" id="btnLogout" style="width: 100%;">
-                  <span>Se déconnecter</span>
+                  <span data-i18n="settings.logout">Se déconnecter</span>
                 </button>
                 <button type="button" class="btn btn-danger" id="btnDeleteAccount" style="width: 100%;">
-                  <span>Supprimer mon compte</span>
+                  <span data-i18n="settings.deleteAcc">Supprimer mon compte</span>
                 </button>
               </div>
             </div>
 
             <div class="settings-form-cell">
-              <h2>Adapter mes pauses</h2>
-              <p class="muted" style="margin-top: 0.35rem; margin-bottom: 1.5rem;">
+              <h2 data-i18n="settings.formTitle">Adapter mes pauses</h2>
+              <p class="muted" style="margin-top: 0.35rem; margin-bottom: 1.5rem;" data-i18n="settings.formDesc">
                 Ajustez ces préférences à tout moment selon votre rythme du moment — sans jugement ni pression.
               </p>
               <form id="settingsAssessmentForm" class="assessment-stack"></form>
-              <p class="save-toast" id="settingsSaveConfirm" hidden>
+              <p class="save-toast" id="settingsSaveConfirm" hidden data-i18n="settings.savedToast">
                 Profil mis à jour : vos exercices ont été réadaptés.
               </p>
             </div>
@@ -418,10 +418,10 @@
 
       <!-- BARRE MOBILE -->
       <nav class="mobile-bar" aria-label="Navigation mobile">
-        <button type="button" class="mobile-bar-btn" data-nav-target="view-today" aria-selected="true">Pauses</button>
-        <button type="button" class="mobile-bar-btn" data-nav-target="view-stats" aria-selected="false">Progrès</button>
-        <button type="button" class="mobile-bar-btn" data-nav-target="view-social" aria-selected="false">Social</button>
-        <button type="button" class="mobile-bar-btn" data-nav-target="view-profile" aria-selected="false">Profil</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-today" aria-selected="true" data-i18n="nav.pauses">Pauses</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-stats" aria-selected="false" data-i18n="nav.stats">Progrès</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-social" aria-selected="false" data-i18n="nav.social">Social</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-profile" aria-selected="false" data-i18n="nav.profileMobile">Profil</button>
       </nav>
 
     </div>
@@ -430,19 +430,20 @@
 
   <div class="modal-backdrop" id="deleteAccountModal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteAccountModalTitle">
-      <span class="meta-label" style="color: var(--danger);">Zone irréversible</span>
-      <h2 id="deleteAccountModalTitle" style="margin-top: 0.35rem;">Supprimer votre compte ?</h2>
-      <p class="muted" style="margin-top: 0.55rem;">
+      <span class="meta-label" style="color: var(--danger);" data-i18n="modal.kicker">Zone irréversible</span>
+      <h2 id="deleteAccountModalTitle" style="margin-top: 0.35rem;" data-i18n="modal.title">Supprimer votre compte ?</h2>
+      <p class="muted" style="margin-top: 0.55rem;" data-i18n="modal.desc">
         Toutes vos données (profil, points, amis et historique) seront définitivement effacées et vous serez retiré des listes d’amis.
       </p>
       <p class="form-error" id="deleteAccountError" style="margin-top: 0.75rem;" hidden></p>
       <div class="modal-actions">
-        <button type="button" class="btn" id="btnCancelDeleteAccount">Annuler</button>
-        <button type="button" class="btn btn-danger" id="btnConfirmDeleteAccount">Oui, supprimer</button>
+        <button type="button" class="btn" id="btnCancelDeleteAccount" data-i18n="modal.cancel">Annuler</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmDeleteAccount" data-i18n="modal.confirm">Oui, supprimer</button>
       </div>
     </div>
   </div>
 
+  <script src="./js/i18n.js"></script>
   <script src="./js/profile-core.js"></script>
   <script src="./js/exercises-data.js"></script>
   <script src="./js/nvidia-ai.js"></script>

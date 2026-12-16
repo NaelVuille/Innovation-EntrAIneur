@@ -16,7 +16,7 @@ function resolveModel(isVision) {
   return trimmed;
 }
 
-async function callNvidiaChat(apiKey, model, systemPrompt, userContent) {
+async function callNvidiaChat(apiKey, model, systemPrompt, userContent, maxTokens = 140) {
   return fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -29,7 +29,7 @@ async function callNvidiaChat(apiKey, model, systemPrompt, userContent) {
         { role: 'system', content: systemPrompt || 'Tu es un coach posture cru, taquin et ultra bref en français.' },
         { role: 'user', content: userContent }
       ],
-      max_tokens: 140,
+      max_tokens: maxTokens,
       temperature: 0.25,
       chat_template_kwargs: { enable_thinking: false }
     })
@@ -58,7 +58,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { systemPrompt, prompt, imageBase64 } = req.body || {};
+    const { systemPrompt, prompt, imageBase64, maxTokens } = req.body || {};
+    const parsedMax = Number(maxTokens);
+    const safeMaxTokens = Number.isFinite(parsedMax)
+      ? Math.max(60, Math.min(700, Math.round(parsedMax)))
+      : 140;
     const isVision = Boolean(imageBase64);
     let model = resolveModel(isVision);
 
@@ -69,11 +73,11 @@ export default async function handler(req, res) {
         ]
       : prompt || 'Donne un conseil posture court.';
 
-    let upstream = await callNvidiaChat(apiKey, model, systemPrompt, userContent);
+    let upstream = await callNvidiaChat(apiKey, model, systemPrompt, userContent, safeMaxTokens);
     const fallbackModel = isVision ? DEFAULT_VISION_MODEL : DEFAULT_TEXT_MODEL;
     if ((upstream.status === 404 || upstream.status === 410) && model !== fallbackModel) {
       model = fallbackModel;
-      upstream = await callNvidiaChat(apiKey, model, systemPrompt, userContent);
+      upstream = await callNvidiaChat(apiKey, model, systemPrompt, userContent, safeMaxTokens);
     }
 
     if (!upstream.ok) {

@@ -22,7 +22,7 @@
           <span class="status-led" aria-hidden="true"></span>
           <span>Entr<span class="brand-ai">AI</span>neur</span>
         </div>
-        <button type="button" class="btn" id="btnSwitchAccount" style="padding: 0.45rem 0.9rem; font-size: 0.82rem;">
+        <button type="button" class="btn" id="btnSwitchAccount" style="padding: 0.45rem 0.9rem; font-size: 0.82rem;" data-i18n="est.switchAcc">
           Changer de compte
         </button>
       </div>
@@ -30,10 +30,10 @@
       <div class="estimation-shell">
         <div class="estimation-head">
           <span class="meta-label" id="estimationHeaderMeta">Première configuration</span>
-          <h1>
+          <h1 id="estimationHeading">
             <span id="estimationUserName">...</span>, adaptons vos pauses à votre quotidien.
           </h1>
-          <p class="muted" style="margin-top: 0.45rem;">
+          <p class="muted" style="margin-top: 0.45rem;" data-i18n="est.desc">
             Ces quelques repères servent uniquement à vous proposer des mouvements agréables et à votre rythme. Il n’y a aucune note ni bonne ou mauvaise réponse — tout reste modifiable à tout moment.
           </p>
         </div>
@@ -43,6 +43,7 @@
     </section>
   </div>
 
+  <script src="./js/i18n.js"></script>
   <script src="./js/profile-core.js"></script>
   <script src="./js/estimation.js"></script>
 </body>
