@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EntrAIneur — Démo Live</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles/main.css" />
+  <style>
+    /* Force desktop proportions inside the macOS presentation window */
+    html {
+      font-size: 12.5px;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      border-width: 1.5px;
+    }
+
+    html[data-theme="dark"] .demo-camera-feed {
+      background: #1d231b;
+    }
+
+    #mainAppContainer:not([hidden]) {
+      padding-bottom: 2.5rem !important;
+    }
+
+    .desktop-nav {
+      display: flex !important;
+    }
+
+    .mobile-bar {
+      display: none !important;
+    }
+
+    .auth-layout {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr) !important;
+    }
+
+    .dashboard-layout {
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr) !important;
+      gap: 1.25rem 2rem !important;
+    }
+
+    .dashboard-intro {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .dashboard-exercises-col {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .hardware-timer-cell {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      position: sticky;
+      top: 4.5rem;
+    }
+
+    .exercise-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .stats-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+
+    .session-layout {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr) !important;
+    }
+
+    .session-actions {
+      grid-template-columns: 1fr 1fr !important;
+    }
+
+    .settings-layout {
+      grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr) !important;
+    }
+
+    .assessment-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+
+    /* Visual focus & hover simulation without stealing keyboard focus */
+    .demo-focus {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 3px rgba(91, 127, 50, 0.18);
+    }
+
+    .demo-hover {
+      border-color: var(--accent) !important;
+      background-color: var(--bg-warm) !important;
+      transform: translateY(-2px);
+    }
+
+    .nav-link.demo-hover:not([aria-selected="true"]) {
+      background-color: var(--bg-page) !important;
+      color: var(--ink) !important;
+      transform: none;
+    }
+
+    /* Automated Demo Mouse Cursor */
+    #demoCursor {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 28px;
+      height: 28px;
+      z-index: 9999;
+      pointer-events: none;
+      transform: translate(-3px, -2px) scale(1);
+      transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+      filter: drop-shadow(0 4px 10px rgba(28, 33, 27, 0.42));
+    }
+
+    #demoCursor.is-clicking {
+      transform: translate(-3px, -2px) scale(0.8);
+    }
+
+    #demoRipple {
+      position: fixed;
+      width: 34px;
+      height: 34px;
+      margin-left: -17px;
+      margin-top: -17px;
+      border-radius: 50%;
+      border: 2.5px solid var(--accent);
+      background: rgba(91, 127, 50, 0.18);
+      z-index: 9998;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.3);
+    }
+
+    #demoRipple.is-active {
+      animation: demoRippleAnim 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes demoRippleAnim {
+      0% {
+        opacity: 0.95;
+        transform: scale(0.3);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.65);
+      }
+    }
+
+    /* Simulated live camera preview inside #cameraViewport when active */
+    .demo-camera-feed {
+      display: none;
+      position: relative;
+      width: 100%;
+      height: 16.5rem;
+      background: #dfe4d4;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #demoCamCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    #cameraViewport[data-camera-state="active"] #coachVideo {
+      display: none;
+    }
+
+    #cameraViewport[data-camera-state="active"] .demo-camera-feed {
+      display: flex;
+    }
+
+    .demo-cam-badge {
+      position: absolute;
+      top: 0.75rem;
+      left: 0.85rem;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: rgba(28, 33, 27, 0.78);
+      border: 1px solid rgba(91, 127, 50, 0.65);
+      color: #dde3ce;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .demo-cam-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #7cc242;
+      animation: demoCamPulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes demoCamPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+
+    <!-- ================================================================
+         ACCUEIL COMPTE
+         ================================================================ -->
+    <section class="auth-page" id="authScreen">
+      <div class="auth-topbar">
+        <div class="header-brand">
+          <span class="status-led" aria-hidden="true"></span>
+          <span>Entr<span class="brand-ai">AI</span>neur</span>
+        </div>
+      </div>
+
+      <div class="auth-layout">
+        <div class="auth-intro-cell">
+          <span class="meta-label" data-i18n="auth.meta">Bien-être au bureau</span>
+          <h1 data-i18n="auth.headline">Des exercices adaptés à votre forme.</h1>
+          <p data-i18n="auth.intro">
+            Créez votre compte pour renseigner votre condition physique et obtenir des exercices sur mesure contre les douleurs de dos, la fatigue des yeux et les jambes lourdes.
+          </p>
+        </div>
+
+        <div class="auth-form-cell">
+          <div class="auth-step-head">
+            <span class="meta-label" id="authStepLabel" data-i18n="auth.stepEmailLabel">Connexion ou inscription</span>
+            <h2 id="authStepTitle" style="margin-top: 0.3rem;" data-i18n="auth.stepEmailTitle">Entrez votre e-mail</h2>
+          </div>
+
+          <div class="auth-email-bar" id="authChosenEmailBar" hidden>
+            <span id="authChosenEmailText" style="font-size: 0.9rem; font-weight: 600; word-break: break-all;"></span>
+            <button type="button" class="btn-link-muted" id="btnChangeEmail" data-i18n="auth.changeEmail">Modifier</button>
+          </div>
+
+          <form id="authForm" class="form-stack">
+            <div id="emailFieldGroup">
+              <label for="authEmail" class="field-label" data-i18n="auth.emailLabel">Adresse e-mail</label>
+              <input type="email" id="authEmail" class="field-control" required placeholder="nom@exemple.com" data-i18n-placeholder="auth.emailPlaceholder" autocomplete="email" />
+            </div>
+
+            <div id="registerNameField" hidden>
+              <label for="authName" class="field-label" data-i18n="auth.nameLabel">Prénom</label>
+              <input type="text" id="authName" class="field-control" placeholder="Ex : Alex" data-i18n-placeholder="auth.namePlaceholder" autocomplete="given-name" />
+            </div>
+
+            <div id="registerLanguageField" hidden>
+              <label for="authLanguage" class="field-label" data-i18n="auth.langLabel">Langue</label>
+              <select id="authLanguage" class="field-control">
+                <option value="fr">Français (Fr)</option>
+                <option value="en">English (En)</option>
+                <option value="ja">日本語 (Jp)</option>
+                <option value="de">Deutsch (De)</option>
+                <option value="es">Español (Es)</option>
+                <option value="it">Italiano (It)</option>
+                <option value="pt">Português (Pt)</option>
+                <option value="ko">한국어 (Kr)</option>
+                <option value="zh">中文 (Zh)</option>
+                <option value="ar">العربية (Ar)</option>
+              </select>
+            </div>
+
+            <div id="passwordFieldGroup" hidden>
+              <label for="authPassword" class="field-label" id="authPasswordLabel">Mot de passe</label>
+              <div class="password-input-wrap">
+                <input type="password" id="authPassword" class="field-control" placeholder="Votre mot de passe" autocomplete="current-password" />
+                <button type="button" class="password-eye-btn" id="btnTogglePasswordView" aria-label="Afficher le mot de passe" aria-pressed="false">
+                  <svg class="icon-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                  <svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                    <line x1="1" y1="1" x2="23" y2="23"/>
+                  </svg>
+                </button>
+              </div>
+              <ul class="password-rules" id="passwordRulesBox" aria-live="polite" hidden>
+                <li data-rule="length">8 caractères minimum</li>
+                <li data-rule="upper">1 majuscule (A-Z)</li>
+                <li data-rule="lower">1 minuscule (a-z)</li>
+                <li data-rule="digit">1 chiffre (0-9)</li>
+                <li data-rule="special">1 caractère spécial (!@#$…)</li>
+              </ul>
+            </div>
+
+            <p class="form-error" id="authError" hidden></p>
+
+            <button type="submit" class="btn btn-primary" id="btnAuthSubmit">
+              <span id="btnAuthSubmitText">Suivant</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         APPLICATION PRINCIPALE
+         ================================================================ -->
+    <div id="mainAppContainer" hidden>
+
+      <header class="site-header">
+        <div class="site-header-inner">
+          <div class="header-brand">
+            <span class="status-led" aria-hidden="true"></span>
+            <span>Entr<span class="brand-ai">AI</span>neur</span>
+          </div>
+
+          <nav class="desktop-nav" aria-label="Navigation principale">
+            <button type="button" class="nav-link" data-nav-target="view-today" aria-selected="true" data-i18n="nav.pauses">Pauses</button>
+            <button type="button" class="nav-link" data-nav-target="view-stats" aria-selected="false" data-i18n="nav.stats">Progrès</button>
+            <button type="button" class="nav-link" data-nav-target="view-social" aria-selected="false" data-i18n="nav.social">Social</button>
+            <button type="button" class="nav-link" data-nav-target="view-profile" aria-selected="false" data-i18n="nav.settings">Paramètres</button>
+          </nav>
+
+          <div class="header-status" id="headerProfileBadge">Nv.4 · Modéré</div>
+        </div>
+      </header>
+
+      <!-- VUE 01 : PAUSES -->
+      <main class="view-panel is-active" id="view-today">
+        <div class="wrap">
+          <div class="dashboard-layout">
+
+            <div class="dashboard-intro">
+              <span class="meta-label" id="todayDateLabel">MER. 09 DÉC.</span>
+              <h1>Bonjour <span id="heroUserName">Naël</span></h1>
+              <p id="heroConditionSummary">
+                Condition modérée · Exercices debout complets pour délier le dos et relancer la circulation.
+              </p>
+            </div>
+
+            <aside class="hardware-timer-cell" aria-label="Rappel de pause">
+              <div class="hardware-clock-head">
+                <span class="meta-label" data-i18n="today.nextBreak">Prochaine pause</span>
+                <span class="meta-label" id="sitTimerStatus">Toutes les 45 minutes</span>
+              </div>
+
+              <div class="digital-readout" id="sitTimerDisplay">45:00</div>
+
+              <div class="hardware-gauge" aria-hidden="true">
+                <div class="hardware-gauge-fill" id="sitGaugeFill"></div>
+              </div>
+
+              <button type="button" class="btn btn-primary" id="btnToggleSitTimer">
+                <span>Activer le rappel</span>
+              </button>
+            </aside>
+
+            <div class="dashboard-exercises-col">
+              <div class="filter-bar" id="zoneSelector" role="radiogroup" aria-label="Zone ciblée">
+                <label class="zone-tab">
+                  <input type="radio" name="zone" value="dos" checked />
+                  <span data-i18n="zone.dos">Dos et nuque</span>
+                </label>
+                <label class="zone-tab">
+                  <input type="radio" name="zone" value="yeux" />
+                  <span data-i18n="zone.yeux">Yeux fatigués</span>
+                </label>
+                <label class="zone-tab">
+                  <input type="radio" name="zone" value="jambes" />
+                  <span data-i18n="zone.jambes">Jambes lourdes</span>
+                </label>
+                <label class="zone-tab">
+                  <input type="radio" name="zone" value="global" />
+                  <span data-i18n="zone.global">Tout relâcher</span>
+                </label>
+              </div>
+
+              <div id="todayUpgradeBanner" class="upgrade-banner" hidden></div>
+
+              <div class="exercise-grid" id="exerciseList"></div>
+            </div>
+
+          </div>
+        </div>
+      </main>
+
+      <!-- VUE 02 : SÉANCE -->
+      <main class="view-panel" id="view-coach">
+        <div class="wrap">
+          <section class="session-layout">
+            <div class="session-panel">
+              <div class="session-nav-top">
+                <button type="button" class="btn btn-compact" id="btnBackToPauses" data-i18n="session.back">← Retour</button>
+                <button type="button" class="btn btn-compact" id="btnToggleVoice" aria-pressed="true">Voix : ON</button>
+                <button type="button" class="btn btn-compact" id="btnNextExercise" data-i18n="session.nextEx">Autre exercice →</button>
+              </div>
+              <span class="meta-label" id="activeExZone">Jambes lourdes · 01:00</span>
+              <h2 id="activeExTitle" style="margin-top: 0.45rem;">Montées sur pointes au bureau</h2>
+              <p id="activeExInstructions" class="muted" style="margin-top: 0.75rem;">
+                Consignes adaptées à votre profil.
+              </p>
+
+              <div class="session-clock-wrap">
+                <span class="meta-label" style="margin-bottom: 0.35rem;" data-i18n="session.timeLeft">Temps restant</span>
+                <div class="digital-readout" id="exTimerDisplay">01:00</div>
+                <div class="hardware-gauge" style="margin-top: 0.85rem;">
+                  <div class="hardware-gauge-fill" id="exGaugeFill"></div>
+                </div>
+              </div>
+
+              <div class="session-actions">
+                <button type="button" class="btn btn-primary" id="btnStartExercise">
+                  <span id="btnStartExText">Démarrer</span>
+                </button>
+                <button type="button" class="btn" id="btnCompleteExercise">
+                  <span>Reste 45 s</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="camera-panel">
+              <div class="camera-box" id="cameraViewport" data-camera-state="off">
+                <video id="coachVideo" autoplay playsinline muted></video>
+                <canvas id="coachCanvas" hidden></canvas>
+
+                <div class="demo-camera-feed" id="demoCameraFeed" aria-hidden="true">
+                  <div class="demo-cam-badge">
+                    <span class="demo-cam-dot"></span>
+                    <span>CAMÉRA ACTIVE</span>
+                  </div>
+                  <canvas id="demoCamCanvas" width="440" height="310"></canvas>
+                </div>
+
+                <div class="camera-off-note" id="cameraOffPlaceholder">
+                  <h3 data-i18n="session.camOffTitle">Caméra désactivée</h3>
+                  <p data-i18n="session.camOffDesc">
+                    Activez la caméra uniquement si vous souhaitez une vérification instantanée de votre posture. Aucune vidéo n'est enregistrée.
+                  </p>
+                </div>
+              </div>
+
+              <div class="camera-controls">
+                <button type="button" class="btn" id="btnToggleCamera">
+                  <span id="btnCameraText" data-i18n="session.camOnBtn">Activer la caméra</span>
+                </button>
+                <button type="button" class="btn btn-ink" id="btnAnalyzePosture">
+                  <span data-i18n="session.checkPosture">Vérifier posture</span>
+                </button>
+              </div>
+
+              <div class="coach-bubble" id="aiFeedbackBox">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">
+                  <span class="meta-label" data-i18n="session.coachAdvice">Conseil du coach</span>
+                  <span class="meta-label tabular" id="liveCheckStatus">Vérif auto 5 s : caméra OFF</span>
+                </div>
+                <p id="aiFeedbackText">
+                  Lancez le chronomètre à votre rythme ou demandez un conseil de posture.
+                </p>
+              </div>
+
+              <div id="coachUpgradeBanner" class="upgrade-banner" hidden></div>
+              <div id="coachDowngradeBanner" class="upgrade-banner" hidden></div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- VUE 03 : PROGRÈS -->
+      <main class="view-panel" id="view-stats">
+        <div class="wrap">
+          <div class="stats-cards">
+            <div class="stat-card is-highlight">
+              <span class="meta-label" data-i18n="stats.points">Points cumulés</span>
+              <span class="stat-val" id="statPoints">148</span>
+              <div class="meter-track">
+                <div class="meter-fill" id="levelProgressBar"></div>
+              </div>
+              <span class="meta-label" id="levelBadge" style="margin-top: 0.55rem;">NIVEAU 02</span>
+            </div>
+
+            <div class="stat-card">
+              <span class="meta-label" data-i18n="stats.breaks">Pauses validées</span>
+              <span class="stat-val" id="statBreaks">4</span>
+            </div>
+
+            <div class="stat-card">
+              <span class="meta-label" data-i18n="stats.minutes">Minutes actives</span>
+              <span class="stat-val" id="statMinutes">4</span>
+            </div>
+          </div>
+
+          <div class="category-stats-grid" id="categoryStatsGrid"></div>
+        </div>
+      </main>
+
+      <!-- VUE 04 : SOCIAL -->
+      <main class="view-panel" id="view-social">
+        <div class="wrap">
+          <div class="dashboard-intro" style="margin-bottom: 1.5rem;">
+            <span class="meta-label" data-i18n="social.kicker">Cercle privé</span>
+            <h1 data-i18n="social.title">Social &amp; amis</h1>
+            <p data-i18n="social.desc">
+              Ajoutez vos collègues ou amis par e-mail pour partager votre régularité sans exposer vos données aux inconnus.
+            </p>
+          </div>
+
+          <div class="challenge-wrap" style="margin-top: 0;">
+            <div class="section-bar">
+              <div>
+                <h3 data-i18n="social.boardTitle">Classement entre amis</h3>
+                <span class="meta-label" id="socialLastResetLabel" style="display: block; margin-top: 0.2rem;">Dernier reset : lundi 7 déc. (chaque lundi)</span>
+              </div>
+              <button type="button" class="btn" id="btnShareChallenge" style="padding: 0.5rem 1rem;">
+                <span data-i18n="social.share">Partager mon invitation</span>
+              </button>
+            </div>
+
+            <form id="friendAddForm" class="friend-add-form">
+              <input type="email" id="friendEmailInput" class="field-control" required placeholder="E-mail de votre ami(e)…" data-i18n-placeholder="social.friendPlaceholder" />
+              <button type="submit" class="btn btn-primary" data-i18n="social.addBtn">Ajouter un ami</button>
+            </form>
+            <p class="muted" id="friendActionMsg" style="font-size: 0.86rem; margin-top: 0.5rem;" hidden></p>
+
+            <div id="friendRequestsBox" class="friend-requests-box" hidden></div>
+            <div id="leaderboardList" style="margin-top: 1rem;"></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- VUE 05 : PARAMÈTRES -->
+      <main class="view-panel" id="view-profile">
+        <div class="wrap">
+          <section class="settings-layout">
+            <div class="settings-summary-cell">
+              <span class="meta-label" id="profileAccountMeta">NAËL // NAEL@EXEMPLE.CH</span>
+              <h2 id="profileLevelTitle" style="margin-top: 0.45rem;">Rythme équilibré</h2>
+              <p id="profileLevelDesc" class="muted" style="margin-top: 0.5rem;"></p>
+
+              <div class="settings-prefs-block">
+                <label class="setting-toggle-row" for="toggleAutoCamera">
+                  <span>
+                    <strong class="setting-toggle-title" data-i18n="settings.autoCamTitle">Caméra automatique</strong>
+                    <span class="setting-toggle-sub" data-i18n="settings.autoCamSub">Active la caméra dès l’ouverture d’une séance.</span>
+                  </span>
+                  <input type="checkbox" id="toggleAutoCamera" class="toggle-switch" />
+                </label>
+
+                <label class="setting-toggle-row" for="toggleDarkMode">
+                  <span>
+                    <strong class="setting-toggle-title" data-i18n="settings.darkModeTitle">Mode sombre</strong>
+                    <span class="setting-toggle-sub" data-i18n="settings.darkModeSub">Adapte l’interface avec un thème sombre reposant pour les yeux.</span>
+                  </span>
+                  <input type="checkbox" id="toggleDarkMode" class="toggle-switch" />
+                </label>
+
+                <div>
+                  <label for="selectAccountLanguage" class="field-label" data-i18n="settings.langLabel">Langue</label>
+                  <select id="selectAccountLanguage" class="field-control">
+                    <option value="fr">Français (Fr)</option>
+                    <option value="en">English (En)</option>
+                    <option value="ja">日本語 (Jp)</option>
+                    <option value="de">Deutsch (De)</option>
+                    <option value="es">Español (Es)</option>
+                    <option value="it">Italiano (It)</option>
+                    <option value="pt">Português (Pt)</option>
+                    <option value="ko">한국어 (Kr)</option>
+                    <option value="zh">中文 (Zh)</option>
+                    <option value="ar">العربية (Ar)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="selectCoachStyle" class="field-label" data-i18n="settings.coachStyleLabel">Personnalité du coach</label>
+                  <select id="selectCoachStyle" class="field-control">
+                    <option value="default" data-i18n="settings.styleDefault">Par défaut (bienveillant)</option>
+                    <option value="teasing" data-i18n="settings.styleTeasing">Taquin (cru &amp; cash)</option>
+                    <option value="custom" data-i18n="settings.styleCustom">Personnalisé</option>
+                  </select>
+                </div>
+
+                <div id="customCoachContextGroup" hidden>
+                  <label for="customCoachContext" class="field-label" data-i18n="settings.customLabel">Style personnalisé du coach</label>
+                  <input type="text" id="customCoachContext" class="field-control" maxlength="220" placeholder="Ex : Coach sportif calme, positif et très précis" data-i18n-placeholder="settings.customPlaceholder" />
+                </div>
+
+                <div>
+                  <label for="selectCoachVoice" class="field-label" data-i18n="settings.voiceLabel">Voix du coach</label>
+                  <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <select id="selectCoachVoice" class="field-control" style="flex: 1;">
+                      <option value="">Jaoued</option>
+                    </select>
+                    <button type="button" class="btn btn-compact" id="btnTestCoachVoice" data-i18n="settings.testVoice">Tester</button>
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.65rem;">
+                <button type="button" class="btn" id="btnLogout" style="width: 100%;">
+                  <span data-i18n="settings.logout">Se déconnecter</span>
+                </button>
+                <button type="button" class="btn btn-danger" id="btnDeleteAccount" style="width: 100%;">
+                  <span data-i18n="settings.deleteAcc">Supprimer mon compte</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-form-cell">
+              <h2 data-i18n="settings.formTitle">Adapter mes pauses</h2>
+              <p class="muted" style="margin-top: 0.35rem; margin-bottom: 1.5rem;" data-i18n="settings.formDesc">
+                Ajustez ces préférences à tout moment selon votre rythme du moment — sans jugement ni pression.
+              </p>
+              <form id="settingsAssessmentForm" class="assessment-stack"></form>
+              <p class="save-toast" id="settingsSaveConfirm" hidden data-i18n="settings.savedToast">
+                Profil mis à jour : vos exercices ont été réadaptés.
+              </p>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- BARRE MOBILE -->
+      <nav class="mobile-bar" aria-label="Navigation mobile">
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-today" aria-selected="true" data-i18n="nav.pauses">Pauses</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-stats" aria-selected="false" data-i18n="nav.stats">Progrès</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-social" aria-selected="false" data-i18n="nav.social">Social</button>
+        <button type="button" class="mobile-bar-btn" data-nav-target="view-profile" aria-selected="false" data-i18n="nav.profileMobile">Profil</button>
+      </nav>
+
+    </div>
+
+  </div>
+
+  <!-- Curseur & onde de clic pour la démonstration -->
+  <div id="demoRipple" aria-hidden="true"></div>
+  <div id="demoCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="#1C211B" stroke="#FFFFFF" stroke-width="1.8">
+      <path d="M4 3l7.5 17 2.6-6.2L20.5 11 4 3z" />
+    </svg>
+  </div>
+
+  <script src="./js/i18n.js"></script>
+  <script src="./js/profile-core.js"></script>
+  <script src="./js/exercises-data.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    const i18n = window.CadenceI18n;
+    const core = window.CadenceCore;
+    const tr = (key, vars) => (i18n ? i18n.t(key, vars) : key);
+    const EXERCISES = window.CADENCE_EXERCISES || [];
+    const LEVEL_PROFILES = core?.LEVEL_PROFILES || {};
+    const CATEGORY_META = core?.CATEGORY_META || {};
+
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    // Dynamically pick the 2nd jambes exercise ID for the "Réalisé 1 fois" badge
+    const jambesExercises = EXERCISES.filter((e) => e.zone === 'jambes');
+    const secondJambesId = jambesExercises[1]?.id || 'ankle-mobility';
+
+    const DEMO_USER_TEMPLATE = {
+      name: 'Naël',
+      email: 'nael@exemple.ch',
+      language: 'fr',
+      physicalLevel: 'modere',
+      zone: 'dos',
+      points: 148,
+      breaks: 4,
+      minutes: 4,
+      autoCamera: false,
+      darkMode: false,
+      coachStyle: 'default',
+      voiceId: 'ruby',
+      completedTodayIds: [secondJambesId],
+      completedTodayCounts: { [secondJambesId]: 1 },
+      categoryPoints: { dos: 0, yeux: 106, jambes: 42, global: 0 },
+      categoryMinutes: { dos: 0, yeux: 3, jambes: 1, global: 0 },
+      assessmentAnswers: {
+        activity: 'act_3',
+        mobility: 'mob_3',
+        sitting: 'sit_1',
+        backPain: 'back_3',
+        eyeStrain: 'eye_3',
+        circulation: 'cir_4',
+        cardio: 'car_2'
+      }
+    };
+
+    let demoUser = JSON.parse(JSON.stringify(DEMO_USER_TEMPLATE));
+    let activeExercise = null;
+    const SIT_TOTAL_SEC = 45 * 60;
+    let sitRemainingSec = SIT_TOTAL_SEC;
+    let sitInterval = null;
+    let exRemainingSec = 60;
+    let exTotalSec = 60;
+    let exElapsedSec = 0;
+    let exInterval = null;
+    let activeRunId = 0;
+
+    // =========================================================================
+    // CAMÉRA DÉMO RÉALISTE (4 PERSONNAGES × 4 EXERCICES ALÉATOIRES SANS MATÉRIEL)
+    // =========================================================================
+    const DEMO_PEOPLE = [
+      { id: 'lucas', skin: '#F2C9A8', skinShadow: '#DCA882', hair: '#4A3122', hairStyle: 'short', shirt: '#5B7F32', shirtShadow: '#456324', pants: '#273549', pantsShadow: '#1B2534', shoes: '#F4F4EE', beard: false },
+      { id: 'lina', skin: '#D49B72', skinShadow: '#B57B54', hair: '#1E1B1A', hairStyle: 'ponytail', shirt: '#C65D2E', shirtShadow: '#9B431E', pants: '#323532', pantsShadow: '#202220', shoes: '#EAE6DA', beard: false },
+      { id: 'malik', skin: '#8D5534', skinShadow: '#6E3E22', hair: '#1B1817', hairStyle: 'afro', shirt: '#2D5E73', shirtShadow: '#1F4555', pants: '#C9CEC2', pantsShadow: '#A8B0A0', shoes: '#4E6B2D', beard: true },
+      { id: 'chloe', skin: '#FAD8C0', skinShadow: '#E2B495', hair: '#D29548', hairStyle: 'bob', shirt: '#C8922A', shirtShadow: '#A1711B', pants: '#273828', pantsShadow: '#1A261B', shoes: '#F7F7F2', beard: false }
+    ];
+
+    const DEMO_SCENARIOS = [
+      { zone: 'dos', exId: 'thoracic-open', pose: 'thoracic', coachReply: '« Nickel, poitrine bien ouverte et épaules relâchées ! »' },
+      { zone: 'jambes', exId: 'calf-pump', pose: 'calf', coachReply: '« Parfait, montée sur pointes régulière et descente contrôlée ! »' },
+      { zone: 'jambes', exId: 'chair-stand', pose: 'squat', coachReply: '« Très bien, dos bien droit et genoux alignés sur la flexion ! »' },
+      { zone: 'global', exId: 'full-stretch', pose: 'star', coachReply: '« Super extension vers le haut, relâchez doucement en expirant ! »' }
+    ];
+
+    let activePersonIdx = 0;
+    let activeScenarioIdx = 0;
+    let camRafId = null;
+    let camStartTime = 0;
+
+    function pickDifferentRandom(length, prevIndex) {
+      if (length <= 1) return 0;
+      const candidates = [];
+      for (let i = 0; i < length; i += 1) {
+        if (i !== prevIndex) candidates.push(i);
+      }
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    function drawTaperedSegment(ctx, x1, y1, x2, y2, r1, r2, color) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x1 + nx * r1, y1 + ny * r1);
+      ctx.lineTo(x2 + nx * r2, y2 + ny * r2);
+      ctx.lineTo(x2 - nx * r2, y2 - ny * r2);
+      ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x1, y1, r1, 0, Math.PI * 2);
+      ctx.arc(x2, y2, r2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawOfficeBackdrop(ctx, w, h) {
+      const wallGrad = ctx.createLinearGradient(0, 0, 0, h * 0.85);
+      wallGrad.addColorStop(0, '#E9ECE0');
+      wallGrad.addColorStop(1, '#D6DCCB');
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(0, 0, w, h * 0.85);
+
+      // Fenêtre lumineuse à gauche
+      ctx.fillStyle = '#F7F9F4';
+      ctx.fillRect(18, 26, 98, 138);
+      ctx.strokeStyle = '#C0C7B5';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(18, 26, 98, 138);
+      ctx.beginPath();
+      ctx.moveTo(67, 26);
+      ctx.lineTo(67, 164);
+      ctx.moveTo(18, 95);
+      ctx.lineTo(116, 95);
+      ctx.stroke();
+
+      // Lumière douce venant de la fenêtre
+      const sunGrad = ctx.createLinearGradient(116, 26, 250, 260);
+      sunGrad.addColorStop(0, 'rgba(255, 255, 245, 0.28)');
+      sunGrad.addColorStop(1, 'rgba(255, 255, 245, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.moveTo(116, 26);
+      ctx.lineTo(295, 262);
+      ctx.lineTo(18, 262);
+      ctx.lineTo(18, 164);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cadre mural à droite
+      ctx.fillStyle = '#F7F7F2';
+      ctx.fillRect(326, 42, 74, 54);
+      ctx.strokeStyle = '#9BA391';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(326, 42, 74, 54);
+      ctx.fillStyle = '#8AA665';
+      ctx.beginPath();
+      ctx.arc(363, 69, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Parquet chaud en bas
+      const floorY = 260;
+      const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
+      floorGrad.addColorStop(0, '#CDB89B');
+      floorGrad.addColorStop(1, '#B39977');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, floorY, w, h - floorY);
+      ctx.strokeStyle = 'rgba(110, 86, 56, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, floorY);
+      ctx.lineTo(w, floorY);
+      ctx.moveTo(0, floorY + 18);
+      ctx.lineTo(w, floorY + 18);
+      ctx.moveTo(0, floorY + 36);
+      ctx.lineTo(w, floorY + 36);
+      ctx.stroke();
+
+      // Plante décorative à droite
+      ctx.fillStyle = '#A86444';
+      ctx.beginPath();
+      ctx.moveTo(354, 214);
+      ctx.lineTo(392, 214);
+      ctx.lineTo(385, 262);
+      ctx.lineTo(361, 262);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#5B7F32';
+      ctx.beginPath();
+      ctx.ellipse(362, 198, 10, 22, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#486725';
+      ctx.beginPath();
+      ctx.ellipse(382, 196, 10, 22, 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#6E9640';
+      ctx.beginPath();
+      ctx.ellipse(373, 188, 9, 24, 0.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawHumanPerson(ctx, person, pose, elapsedSec) {
+      const cycle = 0.5 - 0.5 * Math.cos(elapsedSec * 2.15);
+      const breathe = Math.sin(elapsedSec * 2.4) * 1.4;
+      const cx = 220;
+      const floorY = 264;
+
+      let hipY = 166;
+      let kneeOffsetY = 0;
+      let kneeOutX = 11;
+      let torsoDrop = 0;
+      let chestLift = 0;
+      let heelLift = 0;
+      let leftArm = { sx: -24, sy: 0, ex: -32, ey: 32, hx: -30, hy: 58 };
+      let rightArm = { sx: 24, sy: 0, ex: 32, ey: 32, hx: 30, hy: 58 };
+
+      if (pose === 'thoracic') {
+        chestLift = cycle * 4;
+        const open = cycle;
+        leftArm = { sx: -24, sy: 0, ex: -38 - open * 26, ey: 10 - open * 16, hx: -54 - open * 30, hy: 14 - open * 22 };
+        rightArm = { sx: 24, sy: 0, ex: 38 + open * 26, ey: 10 - open * 16, hx: 54 + open * 30, hy: 14 - open * 22 };
+      } else if (pose === 'calf') {
+        heelLift = cycle * 15;
+        hipY = 166 - heelLift;
+        leftArm = { sx: -24, sy: 0, ex: -38, ey: 24, hx: -20, hy: 52 };
+        rightArm = { sx: 24, sy: 0, ex: 38, ey: 24, hx: 20, hy: 52 };
+      } else if (pose === 'squat') {
+        const d = cycle;
+        hipY = 166 + d * 28;
+        kneeOffsetY = d * 12;
+        kneeOutX = 12 + d * 11;
+        torsoDrop = d * 7;
+        leftArm = { sx: -24, sy: 0, ex: -26 - d * 14, ey: 22 - d * 16, hx: -24 - d * 26, hy: 44 - d * 36 };
+        rightArm = { sx: 24, sy: 0, ex: 26 + d * 14, ey: 22 - d * 16, hx: 24 + d * 26, hy: 44 - d * 36 };
+      } else if (pose === 'star') {
+        const reach = cycle;
+        chestLift = reach * 5;
+        kneeOffsetY = (1 - reach) * 3;
+        leftArm = { sx: -24, sy: 0, ex: -36 - reach * 12, ey: 26 - reach * 58, hx: -30 - reach * 18, hy: 54 - reach * 108 };
+        rightArm = { sx: 24, sy: 0, ex: 36 + reach * 12, ey: 26 - reach * 58, hx: 30 + reach * 18, hy: 54 - reach * 108 };
+      }
+
+      const shoulderY = hipY - 58 + torsoDrop - chestLift - breathe;
+      const headY = shoulderY - 26;
+      const ankleY = floorY - 12 - heelLift;
+      const kneeY = hipY + (ankleY - hipY) * 0.52 + kneeOffsetY;
+
+      // Ombre douce au sol
+      ctx.fillStyle = `rgba(28, 33, 27, ${0.22 - heelLift * 0.004})`;
+      ctx.beginPath();
+      ctx.ellipse(cx, floorY + 2, 34 - heelLift * 0.35, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Couche arrière des cheveux longs (pour carré / queue, dégagée du menton)
+      if (person.hairStyle === 'bob') {
+        ctx.fillStyle = person.hair;
+        ctx.beginPath();
+        ctx.moveTo(cx - 21, headY - 6);
+        ctx.quadraticCurveTo(cx - 25, headY + 14, cx - 15, headY + 23);
+        ctx.lineTo(cx - 10, headY + 14);
+        ctx.lineTo(cx + 10, headY + 14);
+        ctx.lineTo(cx + 15, headY + 23);
+        ctx.quadraticCurveTo(cx + 25, headY + 14, cx + 21, headY - 6);
+        ctx.closePath();
+        ctx.fill();
+      } else if (person.hairStyle === 'ponytail') {
+        ctx.fillStyle = person.hair;
+        ctx.beginPath();
+        ctx.ellipse(cx + 15, headY + 9, 6.5, 16, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Jambes & chaussures
+      const lxHip = cx - 10;
+      const rxHip = cx + 10;
+      const lxKnee = cx - kneeOutX;
+      const rxKnee = cx + kneeOutX;
+      const lxFoot = cx - 13;
+      const rxFoot = cx + 13;
+
+      drawTaperedSegment(ctx, lxHip, hipY, lxKnee, kneeY, 10.5, 8.5, person.pants);
+      drawTaperedSegment(ctx, lxKnee, kneeY, lxFoot, ankleY, 8.5, 6.2, person.pantsShadow);
+      drawTaperedSegment(ctx, rxHip, hipY, rxKnee, kneeY, 10.5, 8.5, person.pants);
+      drawTaperedSegment(ctx, rxKnee, kneeY, rxFoot, ankleY, 8.5, 6.2, person.pantsShadow);
+
+      // Baskets
+      const drawShoe = (fx, fy, side) => {
+        ctx.fillStyle = person.shoes;
+        ctx.beginPath();
+        ctx.ellipse(fx + side * 4, fy + 6 + heelLift * 0.25, 11.5, 5.8, side * (heelLift * 0.025), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(28, 33, 27, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      };
+      drawShoe(lxFoot, ankleY, -1);
+      drawShoe(rxFoot, ankleY, 1);
+
+      // Bassin & haut du corps habillé
+      ctx.fillStyle = person.pants;
+      ctx.beginPath();
+      ctx.roundRect(cx - 21, hipY - 10, 42, 18, 8);
+      ctx.fill();
+
+      // Bras gauche puis droite (manches + avant-bras peau + main)
+      const drawArm = (arm, shadeShirt, shadeSkin) => {
+        const sx = cx + arm.sx;
+        const sy = shoulderY + 6 + arm.sy;
+        const ex = cx + arm.ex;
+        const ey = shoulderY + 6 + arm.ey;
+        const hx = cx + arm.hx;
+        const hy = shoulderY + 6 + arm.hy;
+        drawTaperedSegment(ctx, sx, sy, ex, ey, 8.2, 6.6, shadeShirt);
+        drawTaperedSegment(ctx, ex, ey, hx, hy, 6.2, 4.8, shadeSkin);
+        ctx.fillStyle = shadeSkin;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawArm(leftArm, person.shirtShadow, person.skinShadow);
+      drawArm(rightArm, person.shirt, person.skin);
+
+      // Torse t-shirt avec léger dégradé
+      const torsoGrad = ctx.createLinearGradient(cx - 26, shoulderY, cx + 26, hipY);
+      torsoGrad.addColorStop(0, person.shirt);
+      torsoGrad.addColorStop(1, person.shirtShadow);
+      ctx.fillStyle = torsoGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, shoulderY + 4);
+      ctx.quadraticCurveTo(cx, shoulderY - 3, cx + 26, shoulderY + 4);
+      ctx.lineTo(cx + 21, hipY - 4);
+      ctx.quadraticCurveTo(cx, hipY, cx - 21, hipY - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cou & ombre sous menton
+      drawTaperedSegment(ctx, cx, shoulderY + 2, cx, headY + 10, 7.2, 6.8, person.skinShadow);
+
+      // Col t-shirt propre
+      ctx.fillStyle = person.shirtShadow;
+      ctx.beginPath();
+      ctx.ellipse(cx, shoulderY + 3, 10.5, 4.5, 0, 0, Math.PI);
+      ctx.fill();
+
+      // Oreilles
+      ctx.fillStyle = person.skinShadow;
+      ctx.beginPath();
+      ctx.ellipse(cx - 17, headY + 1, 3.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 17, headY + 1, 3.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Visage
+      ctx.fillStyle = person.skin;
+      ctx.beginPath();
+      ctx.ellipse(cx, headY, 17, 19.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Touche de relief joues & sourcils
+      ctx.fillStyle = 'rgba(210, 110, 90, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(cx - 9.5, headY + 4, 4, 2.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 9.5, headY + 4, 4, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Barbe légère pour Malik
+      if (person.beard) {
+        ctx.fillStyle = 'rgba(27, 24, 23, 0.35)';
+        ctx.beginPath();
+        ctx.arc(cx, headY + 3, 15.5, 0.22, Math.PI - 0.22);
+        ctx.fill();
+      }
+
+      // Sourcils, yeux & sourire naturel
+      ctx.strokeStyle = person.hair;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 9, headY - 5);
+      ctx.lineTo(cx - 3.5, headY - 5.5);
+      ctx.moveTo(cx + 3.5, headY - 5.5);
+      ctx.lineTo(cx + 9, headY - 5);
+      ctx.stroke();
+
+      ctx.fillStyle = '#1C211B';
+      ctx.beginPath();
+      ctx.arc(cx - 6, headY - 1, 1.8, 0, Math.PI * 2);
+      ctx.arc(cx + 6, headY - 1, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(130, 62, 48, 0.72)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(cx, headY + 6, 5.5, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+
+      // Coiffures avant distinctes
+      ctx.fillStyle = person.hair;
+      if (person.hairStyle === 'short') {
+        ctx.beginPath();
+        ctx.ellipse(cx, headY - 13, 18, 9, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx - 10, headY - 15, 6, 0, Math.PI * 2);
+        ctx.arc(cx, headY - 18, 7, 0, Math.PI * 2);
+        ctx.arc(cx + 10, headY - 15, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (person.hairStyle === 'ponytail') {
+        ctx.beginPath();
+        ctx.ellipse(cx, headY - 11, 17.5, 10, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+      } else if (person.hairStyle === 'afro') {
+        ctx.beginPath();
+        ctx.arc(cx, headY - 11, 21, Math.PI * 0.88, Math.PI * 2.12);
+        ctx.fill();
+      } else if (person.hairStyle === 'bob') {
+        ctx.beginPath();
+        ctx.ellipse(cx, headY - 13, 18.5, 9.5, 0, Math.PI * 0.98, Math.PI * 2.02);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(cx - 6, headY - 11, 11, 5.5, -0.22, Math.PI * 0.9, Math.PI * 2.05);
+        ctx.fill();
+      }
+    }
+
+    function renderDemoCameraFrame(now) {
+      const canvas = $('#demoCamCanvas');
+      if (!canvas || $('#cameraViewport')?.getAttribute('data-camera-state') !== 'active') {
+        camRafId = null;
+        return;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      if (!camStartTime) camStartTime = now;
+      const elapsedSec = (now - camStartTime) / 1000;
+      const person = DEMO_PEOPLE[activePersonIdx % DEMO_PEOPLE.length];
+      const scenario = DEMO_SCENARIOS[activeScenarioIdx % DEMO_SCENARIOS.length];
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawOfficeBackdrop(ctx, canvas.width, canvas.height);
+      drawHumanPerson(ctx, person, scenario.pose, elapsedSec);
+
+      // Légère vignette caméra
+      const vig = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 110, canvas.width / 2, canvas.height / 2, 270);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(20, 25, 19, 0.24)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      camRafId = requestAnimationFrame(renderDemoCameraFrame);
+    }
+
+    function startCameraFeedAnimation() {
+      stopCameraFeedAnimation();
+      camStartTime = 0;
+      camRafId = requestAnimationFrame(renderDemoCameraFrame);
+    }
+
+    function stopCameraFeedAnimation() {
+      if (camRafId) {
+        cancelAnimationFrame(camRafId);
+        camRafId = null;
+      }
+    }
+
+    function formatMMSS(totalSec) {
+      const clamped = Math.max(0, Math.floor(totalSec));
+      const m = String(Math.floor(clamped / 60)).padStart(2, '0');
+      const s = String(clamped % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateGauge(fillEl, remaining, total) {
+      if (!fillEl || total <= 0) return;
+      const pct = Math.max(0, Math.min(100, (remaining / total) * 100));
+      fillEl.style.width = `${pct}%`;
+    }
+
+    function resetSitTimerUI() {
+      clearInterval(sitInterval);
+      sitInterval = null;
+      sitRemainingSec = SIT_TOTAL_SEC;
+      $('#sitTimerDisplay').textContent = formatMMSS(sitRemainingSec);
+      updateGauge($('#sitGaugeFill'), sitRemainingSec, SIT_TOTAL_SEC);
+      $('#sitTimerStatus').textContent = 'Toutes les 45 minutes';
+      $('#btnToggleSitTimer').querySelector('span').textContent = 'Activer le rappel';
+    }
+
+    function startSitTimer() {
+      clearInterval(sitInterval);
+      sitRemainingSec = SIT_TOTAL_SEC - 1;
+      $('#sitTimerStatus').textContent = 'Cycle de 45 min en cours';
+      $('#btnToggleSitTimer').querySelector('span').textContent = 'Mettre en pause';
+      $('#sitTimerDisplay').textContent = formatMMSS(sitRemainingSec);
+      updateGauge($('#sitGaugeFill'), sitRemainingSec, SIT_TOTAL_SEC);
+      sitInterval = setInterval(() => {
+        sitRemainingSec = sitRemainingSec > 1 ? sitRemainingSec - 1 : SIT_TOTAL_SEC;
+        $('#sitTimerDisplay').textContent = formatMMSS(sitRemainingSec);
+        updateGauge($('#sitGaugeFill'), sitRemainingSec, SIT_TOTAL_SEC);
+      }, 1000);
+    }
+
+    function stopTimers() {
+      clearInterval(sitInterval);
+      clearInterval(exInterval);
+      stopCameraFeedAnimation();
+      sitInterval = null;
+      exInterval = null;
+    }
+
+    function setAuthStep(mode) {
+      const emailGroup = $('#emailFieldGroup');
+      const emailBar = $('#authChosenEmailBar');
+      const nameGroup = $('#registerNameField');
+      const langGroup = $('#registerLanguageField');
+      const pwdGroup = $('#passwordFieldGroup');
+      const rulesBox = $('#passwordRulesBox');
+      const pwdInput = $('#authPassword');
+      const eyeBtn = $('#btnTogglePasswordView');
+
+      if (mode === 'email') {
+        emailGroup.hidden = false;
+        emailBar.hidden = true;
+        nameGroup.hidden = true;
+        if (langGroup) langGroup.hidden = true;
+        pwdGroup.hidden = true;
+        rulesBox.hidden = true;
+        $('#authStepLabel').textContent = tr('auth.stepEmailLabel');
+        $('#authStepTitle').textContent = tr('auth.stepEmailTitle');
+        $('#btnAuthSubmitText').textContent = tr('auth.next');
+        $('#authEmail').value = '';
+        pwdInput.value = '';
+        pwdInput.type = 'password';
+        eyeBtn.setAttribute('aria-pressed', 'false');
+      } else if (mode === 'login') {
+        emailGroup.hidden = true;
+        emailBar.hidden = false;
+        $('#authChosenEmailText').textContent = demoUser.email;
+        nameGroup.hidden = true;
+        if (langGroup) langGroup.hidden = true;
+        pwdGroup.hidden = false;
+        rulesBox.hidden = true;
+        $('#authStepLabel').textContent = tr('auth.stepLoginLabel');
+        $('#authStepTitle').textContent = tr('auth.stepLoginTitle');
+        $('#authPasswordLabel').textContent = tr('auth.pwdLabel');
+        $('#btnAuthSubmitText').textContent = tr('auth.loginBtn');
+        pwdInput.type = 'password';
+        eyeBtn.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    function renderExercises(zone) {
+      demoUser.zone = zone || demoUser.zone || 'dos';
+      const profile = LEVEL_PROFILES[demoUser.physicalLevel] || LEVEL_PROFILES.modere;
+      const ordered = EXERCISES.filter((ex) => ex.zone === demoUser.zone).slice(0, 4);
+
+      $$('input[name="zone"]').forEach((r) => {
+        r.checked = r.value === demoUser.zone;
+      });
+
+      $('#exerciseList').innerHTML = ordered
+        .map((ex) => {
+          const variant = ex.variants[demoUser.physicalLevel] || ex.variants.modere;
+          const count = Number(demoUser.completedTodayCounts?.[ex.id] || 0);
+          return `
+            <article class="exercise-row js-demo-ex" data-ex-id="${ex.id}" role="button" tabindex="0">
+              <div>
+                <div class="ex-top-meta">
+                  <span class="ex-duration tabular">${ex.zoneLabel} · ${variant.durationLabel}</span>
+                  <div style="display:flex; gap: 0.4rem; align-items:center;">
+                    <span class="badge-level">${profile.difficultyTag}</span>
+                    ${count > 0 ? `<span class="badge-done">Réalisé ${count} fois</span>` : ''}
+                  </div>
+                </div>
+                <div class="ex-title">${variant.title}</div>
+                <p class="ex-sub">${variant.instructions}</p>
+              </div>
+              <div class="ex-bottom-row">
+                <span class="muted tabular">+${variant.points} pts</span>
+                <span class="ex-action-btn">${count > 0 ? 'Refaire' : 'Commencer'}</span>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function selectExercise(ex) {
+      if (!ex) return;
+      clearInterval(exInterval);
+      activeExercise = ex;
+      const variant = ex.variants[demoUser.physicalLevel] || ex.variants.modere;
+      exRemainingSec = variant.durationSec;
+      exTotalSec = variant.durationSec;
+      exElapsedSec = 0;
+
+      $('#activeExZone').textContent = `${ex.zoneLabel} · ${variant.durationLabel}`;
+      $('#activeExTitle').textContent = variant.title;
+      $('#activeExInstructions').textContent = variant.instructions;
+      $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
+      updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
+
+      $('#btnStartExText').textContent = 'Démarrer';
+      const minSec = Math.max(10, Math.ceil(exTotalSec * 0.75));
+      const completeBtn = $('#btnCompleteExercise');
+      completeBtn.disabled = true;
+      completeBtn.querySelector('span').textContent = `Reste ${minSec} s`;
+
+      $('#cameraViewport').setAttribute('data-camera-state', 'off');
+      $('#btnCameraText').textContent = 'Activer la caméra';
+      $('#aiFeedbackBox').classList.remove('is-loading');
+      $('#liveCheckStatus').textContent = 'Vérif auto 5 s : caméra OFF';
+      $('#aiFeedbackText').textContent = 'Lancez le chronomètre à votre rythme ou demandez un conseil de posture.';
+    }
+
+    function startExerciseCountdown() {
+      clearInterval(exInterval);
+      $('#btnStartExText').textContent = 'Pause';
+      exInterval = setInterval(() => {
+        if (exRemainingSec <= 0) {
+          clearInterval(exInterval);
+          return;
+        }
+        exRemainingSec -= 1;
+        exElapsedSec += 1;
+        $('#exTimerDisplay').textContent = formatMMSS(exRemainingSec);
+        updateGauge($('#exGaugeFill'), exRemainingSec, exTotalSec);
+
+        const minSec = Math.max(10, Math.ceil(exTotalSec * 0.75));
+        const waitLeft = Math.max(0, minSec - exElapsedSec);
+        const completeBtn = $('#btnCompleteExercise');
+        if (waitLeft > 0) {
+          completeBtn.disabled = true;
+          completeBtn.querySelector('span').textContent = `Reste ${waitLeft} s`;
+        } else {
+          completeBtn.disabled = false;
+          completeBtn.querySelector('span').textContent = "J'ai terminé";
+        }
+      }, 1000);
+    }
+
+    function renderStats(animateBar = false) {
+      const level = Math.floor(demoUser.points / 100) + 1;
+      const progress = demoUser.points % 100;
+
+      $('#statPoints').textContent = demoUser.points;
+      $('#statBreaks').textContent = demoUser.breaks;
+      $('#statMinutes').textContent = demoUser.minutes;
+      $('#levelBadge').textContent = `NIVEAU ${String(level).padStart(2, '0')}`;
+
+      const bar = $('#levelProgressBar');
+      if (animateBar) {
+        bar.style.width = '0%';
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            bar.style.width = `${progress}%`;
+          });
+        });
+      } else {
+        bar.style.width = `${progress}%`;
+      }
+
+      const catGrid = $('#categoryStatsGrid');
+      if (catGrid) {
+        catGrid.innerHTML = Object.entries(CATEGORY_META)
+          .map(([zone, meta]) => {
+            const pts = Number(demoUser.categoryPoints[zone] || 0);
+            const mins = Number(demoUser.categoryMinutes[zone] || 0);
+            return `
+              <div class="category-stat-tile">
+                <span class="meta-label">${meta.label}</span>
+                <strong style="display:block; margin-top: 0.3rem; font-size: 1.05rem;">${pts} pts · ${mins} min</strong>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    function renderSocial() {
+      $('#socialLastResetLabel').textContent = 'Dernier reset : lundi 7 déc. (chaque lundi)';
+      const peers = [
+        { name: 'Naël', points: 148, isUser: true },
+        { name: 'Esteban', points: 112, isUser: false },
+        { name: 'Bixente', points: 95, isUser: false }
+      ];
+      $('#leaderboardList').innerHTML = peers
+        .map(
+          (p, idx) => `
+            <div class="peer-row ${p.isUser ? 'is-me' : ''}">
+              <span>0${idx + 1}</span>
+              <span>${p.name}</span>
+              <span class="tabular">${p.points} PTS</span>
+              ${p.isUser ? '<span></span>' : '<button type="button" class="btn-link-muted">Retirer</button>'}
+            </div>
+          `
+        )
+        .join('');
+    }
+
+    const DEMO_VOICES = [
+      { voiceId: 'jaoued', name: 'Jaoued (Fr)' },
+      { voiceId: 'kylian', name: 'Kylian (Fr)' },
+      { voiceId: 'ruby', name: 'Ruby (Fr)' },
+      { voiceId: 'dora', name: 'Dora (Fr)' },
+      { voiceId: 'jason', name: 'Jason (En)' },
+      { voiceId: 'agnes', name: 'Agnes (Jp)' },
+      { voiceId: 'nokotan', name: 'Nokotan (Jp)' }
+    ];
+
+    function renderDemoVoiceSelector() {
+      const voiceSel = $('#selectCoachVoice');
+      if (!voiceSel) return;
+      const userLang = core?.normalizeLanguageCode
+        ? core.normalizeLanguageCode(demoUser.language)
+        : 'fr';
+
+      const grouped = new Map();
+      DEMO_VOICES.forEach((v) => {
+        const lang = core?.getVoiceLangCode ? core.getVoiceLangCode(v.name) : 'fr';
+        if (!grouped.has(lang)) grouped.set(lang, []);
+        grouped.get(lang).push(v);
+      });
+
+      const order = i18n?.LANG_ORDER || ['fr', 'en', 'ja'];
+      const sortedLangs = Array.from(grouped.keys()).sort((a, b) => {
+        if (a === userLang && b !== userLang) return -1;
+        if (b === userLang && a !== userLang) return 1;
+        return order.indexOf(a) - order.indexOf(b);
+      });
+
+      voiceSel.innerHTML = sortedLangs
+        .map((lang) => {
+          const groupLabel = i18n?.getLangDisplayName ? i18n.getLangDisplayName(lang) : lang;
+          const opts = grouped
+            .get(lang)
+            .map((v) => {
+              const cleanName = v.name.replace(/\s*\(\s*[a-z]{2}\s*\)\s*$/i, '').trim();
+              return `<option value="${v.voiceId}">${cleanName}</option>`;
+            })
+            .join('');
+          return `<optgroup label="${groupLabel}">${opts}</optgroup>`;
+        })
+        .join('');
+
+      const hasCurrent = DEMO_VOICES.some((v) => v.voiceId === demoUser.voiceId);
+      voiceSel.value = hasCurrent ? demoUser.voiceId : 'ruby';
+    }
+
+    function applyDemoLanguage(langCode) {
+      demoUser.language = core?.normalizeLanguageCode
+        ? core.normalizeLanguageCode(langCode)
+        : 'fr';
+      if (i18n) {
+        i18n.setLanguage(demoUser.language);
+        i18n.applyPageTranslations();
+      }
+      const matchedVoice = DEMO_VOICES.find(
+        (v) => (core?.getVoiceLangCode ? core.getVoiceLangCode(v.name) : 'fr') === demoUser.language
+      );
+      if (matchedVoice) {
+        demoUser.voiceId = matchedVoice.voiceId;
+      } else if (demoUser.language === 'fr') {
+        demoUser.voiceId = 'ruby';
+      } else {
+        demoUser.voiceId = 'jaoued';
+      }
+      renderSettings();
+      renderExercises(demoUser.zone);
+      renderStats(false);
+    }
+
+    function renderSettings() {
+      const rawProfile = LEVEL_PROFILES[demoUser.physicalLevel] || LEVEL_PROFILES.modere;
+      const profile = i18n
+        ? i18n.getLevelProfile(demoUser.physicalLevel || 'modere', LEVEL_PROFILES)
+        : rawProfile;
+      $('#headerProfileBadge').textContent = profile.badge;
+      const helloEl = $('#view-today .dashboard-intro h1');
+      if (helloEl && i18n) {
+        helloEl.innerHTML = tr('today.hello', { name: `<span id="heroUserName">${demoUser.name}</span>` });
+      } else if ($('#heroUserName')) {
+        $('#heroUserName').textContent = demoUser.name;
+      }
+      $('#heroConditionSummary').textContent = `${profile.title} · ${profile.summary}`;
+      $('#profileAccountMeta').textContent = `${demoUser.name} // ${demoUser.email}`.toUpperCase();
+      $('#profileLevelTitle').textContent = profile.title;
+      $('#profileLevelDesc').textContent = profile.summary;
+
+      $('#toggleAutoCamera').checked = Boolean(demoUser.autoCamera);
+      $('#toggleDarkMode').checked = Boolean(demoUser.darkMode);
+      const langSel = $('#selectAccountLanguage');
+      if (langSel) langSel.value = demoUser.language || 'fr';
+      $('#selectCoachStyle').value = demoUser.coachStyle || 'default';
+
+      renderDemoVoiceSelector();
+
+      if (core && typeof core.renderAssessmentForm === 'function') {
+        core.renderAssessmentForm(
+          $('#settingsAssessmentForm'),
+          demoUser.assessmentAnswers,
+          tr('settings.saveBtn'),
+          () => {}
+        );
+      }
+    }
+
+    function switchView(viewId) {
+      $$('.view-panel').forEach((panel) => {
+        panel.classList.toggle('is-active', panel.id === viewId);
+      });
+      $$('[data-nav-target]').forEach((btn) => {
+        btn.setAttribute('aria-selected', String(btn.dataset.navTarget === viewId));
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (viewId === 'view-stats') {
+        renderStats(true);
+      }
+    }
+
+    // =========================================================================
+    // AUTOMATION HELPERS (avec annulation par runId)
+    // =========================================================================
+    const cursorEl = $('#demoCursor');
+    const rippleEl = $('#demoRipple');
+    let lastCursorX = window.innerWidth * 0.5;
+    let lastCursorY = window.innerHeight * 0.5;
+
+    function sleep(ms, runId) {
+      return new Promise((resolve) => {
+        setTimeout(() => resolve(runId === activeRunId), ms);
+      });
+    }
+
+    function smoothScrollTo(targetY, durationMs, runId) {
+      const startY = window.scrollY;
+      const diff = targetY - startY;
+      if (Math.abs(diff) < 4) return Promise.resolve(runId === activeRunId);
+
+      return new Promise((resolve) => {
+        const startTime = performance.now();
+        function step(now) {
+          if (runId !== activeRunId) {
+            resolve(false);
+            return;
+          }
+          const t = Math.min(1, (now - startTime) / durationMs);
+          const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+          window.scrollTo(0, startY + diff * eased);
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            resolve(runId === activeRunId);
+          }
+        }
+        requestAnimationFrame(step);
+      });
+    }
+
+    function setCursorPos(x, y) {
+      lastCursorX = x;
+      lastCursorY = y;
+      cursorEl.style.left = `${x}px`;
+      cursorEl.style.top = `${y}px`;
+    }
+
+    function createHumanCurveParams(startX, startY, targetX, targetY) {
+      const dx = targetX - startX;
+      const dy = targetY - startY;
+      const dist = Math.hypot(dx, dy);
+      const safeDist = dist || 1;
+      const nx = -dy / safeDist;
+      const ny = dx / safeDist;
+      const sideSign = Math.random() < 0.5 ? 1 : -1;
+      const arc = Math.min(95, Math.max(16, dist * (0.14 + Math.random() * 0.16))) * sideSign;
+
+      const cp1 = {
+        x: startX + dx * (0.26 + Math.random() * 0.1) + nx * arc * (0.85 + Math.random() * 0.35),
+        y: startY + dy * (0.26 + Math.random() * 0.1) + ny * arc * (0.85 + Math.random() * 0.35)
+      };
+      const cp2 = {
+        x: startX + dx * (0.68 + Math.random() * 0.1) + nx * arc * (0.32 - Math.random() * 0.25),
+        y: startY + dy * (0.68 + Math.random() * 0.1) + ny * arc * (0.32 - Math.random() * 0.25)
+      };
+      return {
+        cp1,
+        cp2,
+        nx,
+        ny,
+        wobbleAmp: Math.min(7.5, Math.max(1.5, dist * 0.015)),
+        phase1: Math.random() * Math.PI * 2,
+        phase2: Math.random() * Math.PI * 2
+      };
+    }
+
+    function computeHumanCurvePoint(startX, startY, targetX, targetY, params, rawT) {
+      const t = Math.max(0, Math.min(1, rawT));
+      // Assouplissement humain avec décélération plus douce à l'approche de la cible
+      const u = 1 - Math.pow(1 - t, 1.35);
+      const eased = u < 0.5
+        ? 4 * u * u * u
+        : 1 - Math.pow(-2 * u + 2, 3) / 2;
+
+      const inv = 1 - eased;
+      let x = inv * inv * inv * startX
+        + 3 * inv * inv * eased * params.cp1.x
+        + 3 * inv * eased * eased * params.cp2.x
+        + eased * eased * eased * targetX;
+      let y = inv * inv * inv * startY
+        + 3 * inv * inv * eased * params.cp1.y
+        + 3 * inv * eased * eased * params.cp2.y
+        + eased * eased * eased * targetY;
+
+      // Légère imprécision organique en milieu de trajet, strictement nulle au départ et à l'arrivée
+      const envelope = Math.sin(eased * Math.PI);
+      const wobble = (Math.sin(eased * Math.PI * 3 + params.phase1) * 0.65
+        + Math.sin(eased * Math.PI * 5.2 + params.phase2) * 0.35)
+        * params.wobbleAmp * envelope;
+
+      return {
+        x: x + params.nx * wobble,
+        y: y + params.ny * wobble
+      };
+    }
+
+    function animateCursorHuman(targetX, targetY, runId) {
+      const startX = lastCursorX;
+      const startY = lastCursorY;
+      const dist = Math.hypot(targetX - startX, targetY - startY);
+      const durationMs = Math.min(1650, Math.max(820, 760 + dist * 1.15 + (Math.random() - 0.5) * 140));
+      const params = createHumanCurveParams(startX, startY, targetX, targetY);
+
+      return new Promise((resolve) => {
+        const startTime = performance.now();
+        function step(now) {
+          if (runId !== activeRunId) {
+            resolve(false);
+            return;
+          }
+          const t = Math.min(1, (now - startTime) / durationMs);
+          const pos = computeHumanCurvePoint(startX, startY, targetX, targetY, params, t);
+          setCursorPos(pos.x, pos.y);
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            setCursorPos(targetX, targetY);
+            const settleMs = 160 + Math.round(Math.random() * 120);
+            setTimeout(() => resolve(runId === activeRunId), settleMs);
+          }
+        }
+        requestAnimationFrame(step);
+      });
+    }
+
+    async function moveTo(el, runId, offsetX = 0.5, offsetY = 0.5) {
+      if (!el || runId !== activeRunId) return false;
+      const preRect = el.getBoundingClientRect();
+      if (preRect.top < 70 || preRect.bottom > window.innerHeight - 30) {
+        const targetY = Math.max(0, window.scrollY + preRect.top - (window.innerHeight - preRect.height) / 2);
+        if (!(await smoothScrollTo(targetY, 760, runId))) return false;
+      }
+
+      const rect = el.getBoundingClientRect();
+      const targetX = rect.left + rect.width * offsetX;
+      const targetY = rect.top + rect.height * offsetY;
+      return animateCursorHuman(targetX, targetY, runId);
+    }
+
+    async function clickEl(el, runId) {
+      if (!el || runId !== activeRunId) return false;
+      cursorEl.classList.add('is-clicking');
+      rippleEl.style.left = `${lastCursorX}px`;
+      rippleEl.style.top = `${lastCursorY}px`;
+      rippleEl.classList.remove('is-active');
+      void rippleEl.offsetWidth;
+      rippleEl.classList.add('is-active');
+
+      if (!(await sleep(160, runId))) return false;
+      cursorEl.classList.remove('is-clicking');
+      return sleep(140, runId);
+    }
+
+    async function typeText(inputEl, text, runId, charDelay = 42) {
+      if (!inputEl || runId !== activeRunId) return false;
+      inputEl.classList.add('demo-focus');
+      inputEl.value = '';
+      for (let i = 0; i < text.length; i += 1) {
+        if (runId !== activeRunId) {
+          inputEl.classList.remove('demo-focus');
+          return false;
+        }
+        inputEl.value += text[i];
+        const jitterDelay = Math.round(charDelay * (0.75 + Math.random() * 0.65));
+        if (!(await sleep(jitterDelay, runId))) {
+          inputEl.classList.remove('demo-focus');
+          return false;
+        }
+      }
+      inputEl.classList.remove('demo-focus');
+      return true;
+    }
+
+    function resetDemoUI() {
+      stopTimers();
+      resetSitTimerUI();
+      document.documentElement.removeAttribute('data-theme');
+      demoUser = JSON.parse(JSON.stringify(DEMO_USER_TEMPLATE));
+      if (i18n) {
+        i18n.setLanguage('fr');
+        i18n.applyPageTranslations();
+      }
+      $('#authScreen').hidden = false;
+      $('#mainAppContainer').hidden = true;
+      setAuthStep('email');
+      renderExercises('dos');
+      renderStats(false);
+      renderSocial();
+      renderSettings();
+      $('#cameraViewport').setAttribute('data-camera-state', 'off');
+      stopCameraFeedAnimation();
+      $('#btnCameraText').textContent = tr('session.camOnBtn');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      $$('.demo-hover, .demo-focus').forEach((el) => el.classList.remove('demo-hover', 'demo-focus'));
+    }
+
+    async function runDemoLoop() {
+      const runId = ++activeRunId;
+
+      while (runId === activeRunId) {
+        activePersonIdx = pickDifferentRandom(DEMO_PEOPLE.length, activePersonIdx);
+        activeScenarioIdx = pickDifferentRandom(DEMO_SCENARIOS.length, activeScenarioIdx);
+        const scenario = DEMO_SCENARIOS[activeScenarioIdx];
+
+        resetDemoUI();
+        setCursorPos(window.innerWidth * 0.25, window.innerHeight * 0.3);
+        if (!(await sleep(550, runId))) return;
+
+        // 1. Connexion étape 1 : e-mail
+        const emailInput = $('#authEmail');
+        if (!(await moveTo(emailInput, runId, 0.38, 0.52))) return;
+        if (!(await clickEl(emailInput, runId))) return;
+        if (!(await typeText(emailInput, demoUser.email, runId, 40))) return;
+        if (!(await sleep(260, runId))) return;
+
+        // Cliquer sur Suivant
+        const submitBtn = $('#btnAuthSubmit');
+        if (!(await moveTo(submitBtn, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(submitBtn, runId))) return;
+        $('#btnAuthSubmitText').textContent = 'Vérification…';
+        if (!(await sleep(480, runId))) return;
+        setAuthStep('login');
+
+        // 2. Connexion étape 2 : mot de passe + bouton œil
+        const pwdInput = $('#authPassword');
+        if (!(await moveTo(pwdInput, runId, 0.38, 0.52))) return;
+        if (!(await clickEl(pwdInput, runId))) return;
+        if (!(await typeText(pwdInput, 'EntrAIneur241!', runId, 45))) return;
+
+        const eyeBtn = $('#btnTogglePasswordView');
+        if (!(await moveTo(eyeBtn, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(eyeBtn, runId))) return;
+        pwdInput.type = 'text';
+        eyeBtn.setAttribute('aria-pressed', 'true');
+        if (!(await sleep(900, runId))) return;
+
+        if (!(await moveTo(submitBtn, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(submitBtn, runId))) return;
+
+        // 3. Entrée dans l'application (Vue Pauses)
+        $('#authScreen').hidden = true;
+        $('#mainAppContainer').hidden = false;
+        switchView('view-today');
+        renderExercises('dos');
+        renderStats(false);
+        renderSocial();
+        renderSettings();
+        if (!(await sleep(650, runId))) return;
+
+        // Activer le rappel de 45 min par clic de la souris
+        const sitBtn = $('#btnToggleSitTimer');
+        if (!(await moveTo(sitBtn, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(sitBtn, runId))) return;
+        startSitTimer();
+        if (!(await sleep(1100, runId))) return;
+
+        // 4. Sélectionner la zone de l'exercice tiré au sort
+        if (scenario.zone !== 'dos') {
+          const zoneTab = document.querySelector(`input[name="zone"][value="${scenario.zone}"]`)?.closest('.zone-tab');
+          if (!(await moveTo(zoneTab, runId, 0.5, 0.5))) return;
+          if (!(await clickEl(zoneTab, runId))) return;
+          renderExercises(scenario.zone);
+          if (!(await sleep(950, runId))) return;
+        }
+
+        // 5. Cliquer sur la carte de l'exercice tiré au sort
+        const pickedCard = document.querySelector(`.js-demo-ex[data-ex-id="${scenario.exId}"]`) || $('.js-demo-ex');
+        if (!(await moveTo(pickedCard, runId, 0.5, 0.55))) return;
+        pickedCard?.classList.add('demo-hover');
+        if (!(await sleep(320, runId))) return;
+        if (!(await clickEl(pickedCard, runId))) return;
+        pickedCard?.classList.remove('demo-hover');
+
+        const targetEx = EXERCISES.find((e) => e.id === (pickedCard?.dataset.exId || scenario.exId)) || EXERCISES[0];
+        selectExercise(targetEx);
+        switchView('view-coach');
+        if (!(await sleep(800, runId))) return;
+
+        // 6. Activer la caméra (personnage et posture synchronisés) avant de lancer le timer d'exercice
+        const camBtn = $('#btnToggleCamera');
+        if (!(await moveTo(camBtn, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(camBtn, runId))) return;
+        $('#cameraViewport').setAttribute('data-camera-state', 'active');
+        startCameraFeedAnimation();
+        $('#btnCameraText').textContent = 'Couper la caméra';
+        $('#liveCheckStatus').textContent = 'Vérif auto 5 s prête';
+        if (!(await sleep(800, runId))) return;
+
+        // 7. Démarrer le chronomètre d'exercice + Vérifier posture
+        const startExBtn = $('#btnStartExercise');
+        if (!(await moveTo(startExBtn, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(startExBtn, runId))) return;
+        startExerciseCountdown();
+        if (!(await sleep(950, runId))) return;
+
+        const analyzeBtn = $('#btnAnalyzePosture');
+        if (!(await moveTo(analyzeBtn, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(analyzeBtn, runId))) return;
+        $('#aiFeedbackBox').classList.add('is-loading');
+        $('#liveCheckStatus').textContent = 'Analyse en cours…';
+        $('#aiFeedbackText').textContent = 'Analyse de la posture par NVIDIA Vision…';
+        if (!(await sleep(850, runId))) return;
+        $('#aiFeedbackBox').classList.remove('is-loading');
+        $('#liveCheckStatus').textContent = 'Prochaine vérif : 5 s';
+        $('#aiFeedbackText').textContent = scenario.coachReply;
+        if (!(await sleep(1650, runId))) return;
+        clearInterval(exInterval);
+        stopCameraFeedAnimation();
+
+        // 7. Naviguer vers "Progrès"
+        const navStats = $('.nav-link[data-nav-target="view-stats"]');
+        navStats?.classList.add('demo-hover');
+        if (!(await moveTo(navStats, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(navStats, runId))) return;
+        navStats?.classList.remove('demo-hover');
+        switchView('view-stats');
+        if (!(await sleep(1700, runId))) return;
+
+        // 8. Naviguer vers "Social"
+        const navSocial = $('.nav-link[data-nav-target="view-social"]');
+        navSocial?.classList.add('demo-hover');
+        if (!(await moveTo(navSocial, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(navSocial, runId))) return;
+        navSocial?.classList.remove('demo-hover');
+        switchView('view-social');
+        if (!(await sleep(1700, runId))) return;
+
+        // 9. Naviguer vers "Paramètres" et tester les options
+        const navProfile = $('.nav-link[data-nav-target="view-profile"]');
+        navProfile?.classList.add('demo-hover');
+        if (!(await moveTo(navProfile, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(navProfile, runId))) return;
+        navProfile?.classList.remove('demo-hover');
+        switchView('view-profile');
+        if (!(await sleep(900, runId))) return;
+
+        const autoCamSwitch = $('#toggleAutoCamera');
+        if (!(await moveTo(autoCamSwitch, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(autoCamSwitch, runId))) return;
+        autoCamSwitch.checked = true;
+        demoUser.autoCamera = true;
+        if (!(await sleep(650, runId))) return;
+
+        const langSelect = $('#selectAccountLanguage');
+        if (!(await moveTo(langSelect, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(langSelect, runId))) return;
+        applyDemoLanguage('en');
+        if (!(await sleep(1100, runId))) return;
+
+        const styleSel = $('#selectCoachStyle');
+        if (!(await moveTo(styleSel, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(styleSel, runId))) return;
+        styleSel.value = 'teasing';
+        demoUser.coachStyle = 'teasing';
+        if (!(await sleep(750, runId))) return;
+
+        const darkToggle = $('#toggleDarkMode');
+        if (!(await moveTo(darkToggle, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(darkToggle, runId))) return;
+        darkToggle.checked = true;
+        demoUser.darkMode = true;
+        document.documentElement.dataset.theme = 'dark';
+        if (!(await sleep(1250, runId))) return;
+
+        // 10. Se déconnecter pour boucler proprement
+        const logoutBtn = $('#btnLogout');
+        if (!(await moveTo(logoutBtn, runId, 0.5, 0.5))) return;
+        if (!(await clickEl(logoutBtn, runId))) return;
+        if (!(await sleep(400, runId))) return;
+      }
+    }
+
+    // Communication avec la présentation parente
+    window.addEventListener('message', (e) => {
+      const msg = e.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'DEMO_ACTIVE') {
+        if (msg.active) {
+          runDemoLoop();
+        } else {
+          activeRunId += 1;
+          stopTimers();
+        }
+      } else if (msg.type === 'DEMO_RESTART') {
+        runDemoLoop();
+      }
+    });
+
+    // Transférer les touches clavier / télécommande Bluetooth de navigation au parent
+    const FORWARD_KEYS = new Set([
+      'ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp',
+      'ArrowDown', 'ArrowUp', ' ', 'Enter', 'Backspace',
+      'MediaTrackNext', 'MediaTrackPrevious', 'n', 'N', 'p', 'P', 'f', 'F', 'F5'
+    ]);
+    document.addEventListener('keydown', (e) => {
+      if (FORWARD_KEYS.has(e.key) || FORWARD_KEYS.has(e.code)) {
+        e.preventDefault();
+        window.parent?.postMessage({ type: 'DECK_NAV', key: e.key, code: e.code }, '*');
+      }
+    });
+
+    $('#toggleDarkMode')?.addEventListener('change', (e) => {
+      demoUser.darkMode = Boolean(e.target.checked);
+      document.documentElement.dataset.theme = demoUser.darkMode ? 'dark' : 'light';
+    });
+
+    $('#selectAccountLanguage')?.addEventListener('change', (e) => {
+      applyDemoLanguage(e.target.value);
+    });
+
+    resetDemoUI();
+    if (window.self === window.top) {
+      runDemoLoop();
+    }
+  })();
+  </script>
+</body>
+</html>

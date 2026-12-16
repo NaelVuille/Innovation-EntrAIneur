@@ -1,0 +1,875 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EntrAIneur — Présentation Module 241 (241-TS-02)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --washi: #F7F7F2;
+    --linen: #E9ECE0;
+    --sage: #DDE3CE;
+    --matcha: #5B7F32;
+    --matcha-dk: #3E5A20;
+    --forest: #1C211B;
+    --forest-alt: #273025;
+    --muted: #555C52;
+    --terra: #C65D2E;
+    --terra-soft: #FAEAE3;
+    --border: rgba(28, 33, 27, 0.14);
+    --shadow: 0 6px 18px rgba(28, 33, 27, 0.08);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+    background: #111510;
+    color: var(--forest);
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+
+  .deck-stage {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    container-type: size;
+    background: var(--washi);
+    overflow: hidden;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.55);
+  }
+
+  .top-progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 0.7cqh;
+    background: var(--matcha);
+    transition: width 550ms var(--ease);
+    z-index: 30;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 2.2% 4.2% 8.4%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 280ms var(--ease);
+  }
+
+  .slide.is-active {
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 2;
+  }
+
+  .slide.is-dark {
+    background: var(--forest);
+    color: #FFFFFF;
+    border-left: 12px solid var(--matcha);
+  }
+
+  /* Staggered smooth fade-in (chain <= 2s) */
+  .anim {
+    opacity: 0;
+    transition: opacity 380ms var(--ease);
+  }
+  .slide.is-active .anim { opacity: 1; }
+  .slide.is-active .d1 { transition-delay: 60ms; }
+  .slide.is-active .d2 { transition-delay: 210ms; }
+  .slide.is-active .d3 { transition-delay: 360ms; }
+  .slide.is-active .d4 { transition-delay: 510ms; }
+  .slide.is-active .d5 { transition-delay: 660ms; }
+  .slide.is-active .d6 { transition-delay: 810ms; }
+  .slide.is-active .d7 { transition-delay: 960ms; }
+  .slide.is-active .d8 { transition-delay: 1110ms; }
+  .slide.is-active .d9 { transition-delay: 1260ms; }
+  .slide.is-active .d10 { transition-delay: 1410ms; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.28em 0.9em;
+    border-radius: 999px;
+    font-size: 1.72cqw;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: var(--sage);
+    color: var(--matcha-dk);
+    width: fit-content;
+    box-shadow: 0 2px 6px rgba(28,33,27,0.08);
+  }
+  .pill.matcha { background: var(--matcha); color: #fff; }
+  .pill.matcha-dk { background: var(--matcha-dk); color: #fff; }
+  .pill.terra  { background: var(--terra); color: #fff; }
+  .pill.dark   { background: var(--forest); color: #fff; }
+
+  .slide-head { margin-bottom: 1.2cqh; flex-shrink: 0; }
+  .slide-head h2 {
+    font-size: 4.25cqw;
+    font-weight: 800;
+    line-height: 1.06;
+    margin-top: 0.14em;
+    letter-spacing: -0.02em;
+  }
+
+  .card {
+    background: var(--linen);
+    border: 1px solid var(--border);
+    border-radius: 1.1cqw;
+    padding: 1.05cqw 1.35cqw;
+    box-shadow: var(--shadow);
+    min-height: 0;
+    transition: opacity 380ms var(--ease), transform 260ms var(--ease), box-shadow 260ms var(--ease);
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(28, 33, 27, 0.11); }
+  .card h3 { font-size: 2.65cqw; line-height: 1.12; font-weight: 800; }
+  .card p { font-size: 2.15cqw; line-height: 1.26; color: var(--muted); }
+  .card.white { background: #FFFFFF; }
+  .card.sage  { background: var(--sage); border-color: rgba(91, 127, 50, 0.45); color: var(--forest); }
+  .card.terra-soft { background: var(--terra-soft); border-color: rgba(198, 93, 46, 0.45); }
+  .slide > .grid-2, .slide > .grid-3, .slide > .grid-4, .slide > div { min-height: 0; }
+
+  .sep { border: none; height: 2px; background: rgba(28, 33, 27, 0.14); margin: 0.55cqh 0; }
+
+  ul.clean { list-style: none; display: flex; flex-direction: column; gap: 0.85cqh; margin-top: 0.85cqh; }
+  ul.clean li { font-size: 2.0cqw; line-height: 1.26; color: var(--muted); }
+  ul.clean li strong { color: var(--forest); }
+
+  .footer-bar {
+    position: absolute;
+    bottom: 0;
+    left: 4.2%;
+    right: 4.2%;
+    height: 6.2%;
+    z-index: 25;
+    padding-top: 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 1.25cqw;
+    color: var(--muted);
+    font-weight: 600;
+    pointer-events: none;
+    transition: color 250ms var(--ease), border-color 250ms var(--ease);
+  }
+  .footer-bar.is-dark { border-top-color: rgba(255, 255, 255, 0.14); color: var(--sage); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2%; min-height: 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.8%; min-height: 0; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6%; min-height: 0; }
+
+  /* Slide 1 Hero */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.22fr 0.98fr;
+    gap: 4%;
+    align-items: center;
+    flex: 1;
+    min-height: 0;
+  }
+  .hero-brand { display: flex; align-items: center; gap: 0.85em; margin-bottom: 1.1em; }
+  .hero-brand img { width: 4.6cqw; border-radius: 0.85cqw; }
+  .hero-brand span { font-size: 2.35cqw; font-weight: 800; }
+  .hero-title { font-size: 4.6cqw; font-weight: 800; line-height: 1.07; margin: 0.24em 0; }
+  .hero-sub { font-size: 1.65cqw; color: var(--sage); line-height: 1.38; max-width: 44ch; }
+
+  .live-mockup {
+    background: var(--forest-alt);
+    border: 1.5px solid var(--matcha);
+    border-radius: 1.2cqw;
+    padding: 1.8cqw;
+    display: flex;
+    flex-direction: column;
+    gap: 1.3cqh;
+    box-shadow: 0 22px 52px rgba(0,0,0,0.38);
+  }
+  .timer-box {
+    background: var(--forest);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 0.85cqw;
+    padding: 1.1cqw 1.35cqw;
+  }
+  .timer-val {
+    font-size: 5.8cqw;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    margin: 0.04em 0 0.18em;
+  }
+  .gauge-track {
+    width: 100%;
+    height: 0.95cqh;
+    background: rgba(255,255,255,0.14);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .gauge-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--matcha);
+    border-radius: 999px;
+    transition: width 950ms linear;
+  }
+  .coach-live {
+    background: var(--sage);
+    color: var(--forest);
+    border-radius: 0.85cqw;
+    padding: 1.1cqw 1.35cqw;
+    cursor: pointer;
+    transition: transform 180ms var(--ease);
+  }
+  .coach-live:active { transform: scale(0.98); }
+  @keyframes pulseLive {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(91, 127, 50, 0.55); }
+    50% { box-shadow: 0 0 0 10px rgba(91, 127, 50, 0); }
+  }
+  .live-mockup { animation: pulseLive 2.8s infinite; }
+  .step-card { cursor: pointer; }
+  .step-card.is-selected { border-color: var(--matcha); background: var(--sage); }
+
+  /* Slide 4 Bars */
+  .bar-row { margin-bottom: 1.35cqh; transition: transform 180ms var(--ease); }
+  .bar-row:hover { transform: translateX(4px); }
+  .bar-head { display: flex; justify-content: space-between; font-size: 1.9cqw; font-weight: 700; margin-bottom: 0.45cqh; }
+  .bar-track { height: 1.45cqh; background: var(--linen); border-radius: 999px; overflow: hidden; margin-bottom: 0.45cqh; }
+  .bar-fill { height: 100%; border-radius: 999px; width: 0%; transition: width 950ms var(--ease); }
+  .bar-fill.m { background: var(--matcha); }
+  .bar-fill.c { background: #B8BEAE; transition-delay: 140ms; }
+
+  /* Slide 5 Flow */
+  .v-flow {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+    gap: 0.8%;
+    align-items: stretch;
+    padding: 0;
+  }
+  .v-flow .card {
+    padding: 1.05cqw 1.15cqw;
+  }
+  .v-flow h3 {
+    font-size: 2.3cqw;
+    line-height: 1.12;
+  }
+  .v-flow ul.clean {
+    flex: 1;
+    justify-content: space-evenly;
+    gap: 0.65cqh;
+    margin-top: 0.55cqh;
+  }
+  .v-flow ul.clean li {
+    font-size: 1.65cqw;
+    line-height: 1.25;
+  }
+  .v-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.4cqw;
+    font-weight: 900;
+    color: var(--matcha);
+  }
+
+  /* Slide 7 Tech Cards */
+  .tech-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 1cqw;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .tech-head {
+    padding: 0.45cqw 0.95cqw;
+    color: #fff;
+    font-weight: 800;
+    font-size: 1.82cqw;
+  }
+  .tech-body {
+    padding: 0.55cqw 0.95cqw;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42cqh;
+    font-size: 1.46cqw;
+    line-height: 1.25;
+    color: var(--muted);
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Slide 8 Comparison Rows */
+  .vs-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1.4%;
+    align-items: stretch;
+    min-height: 0;
+  }
+  .vs-box {
+    border-radius: 0.8cqw;
+    padding: 0.55cqw 1.05cqw;
+    display: flex;
+    align-items: center;
+    font-size: 2.0cqw;
+    line-height: 1.22;
+    box-shadow: 0 3px 10px rgba(28,33,27,0.06);
+  }
+  .vs-box.bad { background: var(--terra-soft); border: 1px solid rgba(198, 93, 46, 0.45); color: var(--forest); }
+  .vs-box.good { background: var(--sage); border: 1px solid rgba(91, 127, 50, 0.45); color: var(--forest); font-weight: 700; }
+
+  /* Per-slide fine-tuned card density (zero card clipping) */
+  .slide-plan .card { justify-content: flex-start !important; padding: 0.9cqw 1.15cqw; }
+  .slide-plan .card .pill.matcha { font-size: 1.45cqw; padding: 0.22em 0.78em; }
+  .slide-plan .card h3 { font-size: 2.18cqw; line-height: 1.1; margin: 0.42em 0 0.2em !important; }
+  .slide-plan .card p { font-size: 1.62cqw; line-height: 1.24; }
+
+  .slide-market .card { padding: 0.95cqw 1.25cqw; }
+  .slide-market .left-col .card { justify-content: flex-start !important; }
+  .slide-market .left-col ul.clean { margin-top: 0.65cqh; gap: 0.55cqh; }
+  .slide-market .left-col ul.clean li { font-size: 1.72cqw; line-height: 1.24; }
+
+  .slide-results .grid-2 .card { justify-content: flex-start !important; padding: 1.0cqw 1.25cqw; }
+  .slide-results .grid-2 .pill { font-size: 1.45cqw; padding: 0.24em 0.8em; }
+  .slide-results .grid-2 ul.clean { margin-top: 0.7cqh; gap: 0.6cqh; }
+  .slide-results .grid-2 ul.clean li { font-size: 1.66cqw !important; line-height: 1.24; }
+</style>
+</head>
+<body>
+  <div class="deck-stage" id="deck">
+    <div class="top-progress" id="topProgress" style="width: 10%;"></div>
+
+    <!-- SLIDE 1 : INTRO HERO -->
+    <section class="slide is-dark is-active">
+      <div class="hero-grid">
+        <div>
+          <div class="hero-brand anim d1">
+            <img src="./icons/icon-512.png" alt="Logo EntrAIneur" />
+            <span>EntrAIneur</span>
+          </div>
+          <span class="pill matcha anim d2">Module 241 · Évaluation 241-TS-02</span>
+          <h1 class="hero-title anim d3">Des pauses actives calibrées et guidées par l’IA.</h1>
+          <p class="hero-sub anim d4">
+            Prévention des douleurs au bureau (dos, yeux, jambes) : exercices sur mesure, vérification posture en direct et suivi social.
+          </p>
+          <div style="margin-top: 1.5em;" class="anim d5">
+            <span class="pill" style="background: var(--forest-alt); color: var(--sage);">Naël, Bixente &amp; Esteban</span>
+          </div>
+        </div>
+
+        <div class="live-mockup anim d3">
+          <span class="pill matcha">Aperçu séance live</span>
+          <div>
+            <div style="font-size: 2.3cqw; font-weight: 800;">Ouverture thoracique debout</div>
+            <div style="font-size: 1.55cqw; color: var(--sage); margin-top: 0.2em;">Dos &amp; nuque · 4 cycles de 10 sec</div>
+          </div>
+          <div class="timer-box" id="heroTimerBox" style="cursor:pointer;" title="Cliquer pour pause/reprise">
+            <div style="font-size: 1.25cqw; font-weight: 800; color: var(--sage); letter-spacing: 0.06em;">TEMPS RESTANT</div>
+            <div class="timer-val" id="heroTimer">03:00</div>
+            <div class="gauge-track"><div class="gauge-fill" id="heroGauge"></div></div>
+          </div>
+          <div class="coach-live">
+            <span class="pill dark" style="font-size: 1.15cqw; margin-bottom: 0.45em;">Coach IA · 5 sec</span>
+            <div id="heroCoachText" style="font-size: 1.75cqw; font-weight: 700;">
+              « Nickel, épaules bien ouvertes, garde le rythme ! »
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 : PLAN -->
+    <section class="slide slide-plan">
+      <div class="slide-head anim d1">
+        <span class="pill">Fil conducteur</span>
+        <h2>Plan de la présentation</h2>
+      </div>
+      <div style="flex:1; min-height:0; display:flex; flex-direction:column; gap:1.8cqh;">
+        <div class="grid-4" style="flex:1; align-items:stretch;">
+          <div class="card anim d1" style="display:flex;flex-direction:column;justify-content:center;"><span class="pill matcha">01</span><h3 style="margin:0.55em 0 0.25em;">Intro &amp; Problème</h3><p>Sédentarité au bureau &amp; constat terrain (Empathie)</p></div>
+          <div class="card anim d2" style="display:flex;flex-direction:column;justify-content:center;"><span class="pill matcha">02</span><h3 style="margin:0.55em 0 0.25em;">Idée initiale</h3><p>Rappel 45 min &amp; limites d’une approche générique</p></div>
+          <div class="card anim d3" style="display:flex;flex-direction:column;justify-content:center;"><span class="pill matcha">03</span><h3 style="margin:0.55em 0 0.25em;">Études de marché</h3><p>Analyse secondaire &amp; retours utilisateurs primaires</p></div>
+          <div class="card anim d4" style="display:flex;flex-direction:column;justify-content:center;"><span class="pill matcha">04</span><h3 style="margin:0.55em 0 0.25em;">Évolution (V1→V4)</h3><p>De la V1 avec IA Vision au coach vocal, multilingue &amp; social</p></div>
+        </div>
+        <div class="grid-3" style="flex:1; align-items:stretch; width:82%; margin:0 auto;">
+          <div class="card anim d4" style="display:flex;flex-direction:column;justify-content:center;"><span class="pill matcha">05</span><h3 style="margin:0.55em 0 0.25em;">Design Thinking</h3><p>Empathie → Définition → Idéation → Prototype → Test → Apprentissage</p></div>
+          <div class="card anim d5" style="display:flex;flex-direction:column;justify-content:center;"><span class="pill matcha">06</span><h3 style="margin:0.55em 0 0.25em;">Prototype / MVP</h3><p>96 variantes, IA 5 s, plusieurs voix, multilingue &amp; Turso 24/7</p></div>
+          <div class="card anim d6" style="display:flex;flex-direction:column;justify-content:center;"><span class="pill matcha">07</span><h3 style="margin:0.55em 0 0.25em;">Résultats &amp; Conclusion</h3><p>Tests réels, chiffres clés, démo live &amp; Q&amp;A</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 : CONSTAT & IDÉE V1 -->
+    <section class="slide">
+      <div class="slide-head anim d1">
+        <span class="pill">Intro · Empathie · Idée initiale</span>
+        <h2>Pourquoi EntrAIneur ? Du constat à l’idée V1</h2>
+      </div>
+      <div class="grid-2" style="flex:1; align-items: stretch;">
+        <div style="display:flex; flex-direction:column; gap:0.75em; min-height:0;">
+          <div class="grid-3 anim d1" style="flex:0.75;">
+            <div class="card white" style="text-align:center; border-top:6px solid var(--terra); display:flex;flex-direction:column;justify-content:center; padding:0.75cqw 0.7cqw;">
+              <div style="font-size:2.9cqw;font-weight:800;color:var(--terra);white-space:nowrap;">6h – 10h</div>
+              <div style="font-size:1.45cqw;color:var(--muted);margin-top:0.22em;line-height:1.24;">passées assis par jour devant un écran</div>
+            </div>
+            <div class="card white" style="text-align:center; border-top:6px solid var(--matcha); display:flex;flex-direction:column;justify-content:center; padding:0.75cqw 0.7cqw;">
+              <div style="font-size:2.9cqw;font-weight:800;color:var(--matcha);white-space:nowrap;">3 zones</div>
+              <div style="font-size:1.45cqw;color:var(--muted);margin-top:0.22em;line-height:1.24;">touchées : dos/nuque, yeux et jambes</div>
+            </div>
+            <div class="card white" style="text-align:center; border-top:6px solid var(--forest); display:flex;flex-direction:column;justify-content:center; padding:0.75cqw 0.7cqw;">
+              <div style="font-size:2.9cqw;font-weight:800;color:var(--forest);white-space:nowrap;">45 min</div>
+              <div style="font-size:1.45cqw;color:var(--muted);margin-top:0.22em;line-height:1.24;">seuil avant fatigue posturale &amp; visuelle</div>
+            </div>
+          </div>
+          <div class="card anim d2" style="flex:1.25; display:flex;flex-direction:column;justify-content:center;">
+            <span class="pill terra">Empathie · Terrain</span>
+            <ul class="clean" style="margin-top:1.1cqh;">
+              <li style="font-size:1.9cqw;">• <strong>Rappels ignorés :</strong> les notifications classiques coupent le rythme sans guider.</li>
+              <li style="font-size:1.9cqw;">• <strong>Exercices inadaptés :</strong> trop intenses pour débutants ou trop lents pour sportifs.</li>
+              <li style="font-size:1.9cqw;">• <strong>Peur d’être jugé / filmé :</strong> refus d’installer une app intrusive au bureau ou en télétravail.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card sage anim d3" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <span class="pill matcha-dk">Définition · Idée V1</span>
+            <h3 style="margin-top:0.55em;">L’idée de départ</h3>
+            <ul class="clean" style="margin-top:1.1cqh;">
+              <li style="font-size:1.95cqw;">• <strong>Minuteur 45 min :</strong> signaler la pause au bon moment.</li>
+              <li style="font-size:1.95cqw;">• <strong>IA NVIDIA Vision :</strong> première vérification posture sur caméra optionnelle.</li>
+              <li style="font-size:1.95cqw;">• <strong>Zéro installation :</strong> fiches courtes sans matériel depuis un navigateur.</li>
+            </ul>
+          </div>
+          <div class="card terra-soft" style="margin-top:0.8cqh; padding:0.9cqw 1.15cqw;">
+            <strong style="color:var(--terra);font-size:1.65cqw;">Limite clé identifiée sur la V1 :</strong>
+            <p style="margin-top:0.22em; color:var(--forest); font-size:1.75cqw;">Exercices encore génériques, pas de calibrage au niveau réel, ni coaching vocal/multilingue ni suivi social.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4 : ÉTUDES DE MARCHÉ -->
+    <section class="slide slide-market">
+      <div class="slide-head anim d1">
+        <span class="pill">Validation approche · Objectif 1</span>
+        <h2>Études de marché (Primaire &amp; Secondaire)</h2>
+      </div>
+      <div class="grid-2" style="flex:1; align-items:stretch;">
+        <div class="left-col" style="display:flex; flex-direction:column; gap:1.6cqh; min-height:0;">
+          <div class="card anim d1" style="flex:0.95; display:flex;flex-direction:column;justify-content:flex-start;">
+            <span class="pill matcha-dk">Étude secondaire</span>
+            <ul class="clean">
+              <li>• <strong>Ergonomie au travail :</strong> micro-pause recommandée toutes les 45–60 min + règle oculaire 20-20-20.</li>
+              <li>• <strong>Concurrence :</strong> apps payantes (abonnements), centrées fitness lourd ou sans analyse posturale.</li>
+            </ul>
+          </div>
+          <div class="card anim d2" style="flex:1.05; display:flex;flex-direction:column;justify-content:flex-start;">
+            <span class="pill terra">Étude primaire (Terrain)</span>
+            <ul class="clean">
+              <li>• <strong>Accessibilité :</strong> site web / PWA instantané sur PC et téléphone, 100 % gratuit.</li>
+              <li>• <strong>Confiance :</strong> caméra optionnelle uniquement en séance, 0 vidéo enregistrée.</li>
+              <li>• <strong>Engagement :</strong> durées réalistes (30–90 s), voix &amp; défi hebdo entre amis.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card white anim d3" style="display:flex;flex-direction:column;justify-content:center;">
+          <h3 style="margin-bottom:1.1em;">Positionnement vs solutions existantes (/10)</h3>
+          <div class="bar-row"><div class="bar-head"><span>Gratuité &amp; PWA</span><span>10 / 10</span></div><div class="bar-track"><div class="bar-fill m" data-w="100%"></div></div><div class="bar-track" style="height:0.95cqh;"><div class="bar-fill c" data-w="40%"></div></div></div>
+          <div class="bar-row"><div class="bar-head"><span>Coach IA live</span><span>9 / 10</span></div><div class="bar-track"><div class="bar-fill m" data-w="90%"></div></div><div class="bar-track" style="height:0.95cqh;"><div class="bar-fill c" data-w="20%"></div></div></div>
+          <div class="bar-row"><div class="bar-head"><span>Vie privée (0 vidéo)</span><span>10 / 10</span></div><div class="bar-track"><div class="bar-fill m" data-w="100%"></div></div><div class="bar-track" style="height:0.95cqh;"><div class="bar-fill c" data-w="45%"></div></div></div>
+          <div class="bar-row"><div class="bar-head"><span>Calibrage 6 niv.</span><span>9.5 / 10</span></div><div class="bar-track"><div class="bar-fill m" data-w="95%"></div></div><div class="bar-track" style="height:0.95cqh;"><div class="bar-fill c" data-w="35%"></div></div></div>
+          <div style="display:flex;gap:1.8em;font-size:1.65cqw;margin-top:0.6cqh;color:var(--muted);font-weight:700;">
+            <span><strong style="color:#B8BEAE;">■</strong> Apps classiques</span>
+            <span><strong style="color:var(--matcha);">■</strong> EntrAIneur</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5 : ÉVOLUTION V1 -> V4 -->
+    <section class="slide">
+      <div class="slide-head anim d1">
+        <span class="pill">Évolution du projet</span>
+        <h2>De l’idée V1 au Prototype actuel (V1 → V4)</h2>
+      </div>
+      <div class="v-flow">
+        <div class="card anim d1" style="display:flex;flex-direction:column;">
+          <span class="pill matcha-dk">V1</span>
+          <h3 style="margin:0.5em 0 0.15em;">Base &amp; IA NVIDIA</h3>
+          <hr class="sep" style="background:var(--matcha);" />
+          <ul class="clean"><li>• Minuteur 45 min + fiches par zone</li><li>• IA NVIDIA Vision (API Prototype)</li><li>• Vérification posture caméra optionnelle</li><li>• Interface web + stockage local</li></ul>
+        </div>
+        <div class="v-arrow anim d2">›</div>
+        <div class="card sage anim d2" style="display:flex;flex-direction:column;">
+          <span class="pill matcha-dk">V2</span>
+          <h3 style="margin:0.5em 0 0.15em;">Sur-mesure &amp; Mobile</h3>
+          <hr class="sep" style="background:var(--matcha);" />
+          <ul class="clean"><li>• Questionnaire 7 questions × 6 niveaux</li><li>• 16 exercices × 6 variantes (96)</li><li>• Adaptation +1 / -1 niveau selon difficulté</li><li>• PWA responsive PC &amp; mobile</li></ul>
+        </div>
+        <div class="v-arrow anim d3">›</div>
+        <div class="card anim d3" style="background:var(--matcha); color:#fff; display:flex;flex-direction:column;">
+          <span class="pill" style="background:var(--sage);color:var(--forest);">V3</span>
+          <h3 style="margin:0.5em 0 0.15em;color:#fff;">Voix, Styles &amp; Langues</h3>
+          <hr class="sep" style="background:rgba(255,255,255,0.6);" />
+          <ul class="clean">
+            <li style="color:#F7F7F2;">• Plusieurs voix Fish Audio (Turso)</li>
+            <li style="color:#F7F7F2;">• 3 personnalités : bienveillant, taquin ou personnalisée (contexte libre)</li>
+            <li style="color:#F7F7F2;">• Application &amp; coaching multilingues (10 langues)</li>
+            <li style="color:#F7F7F2;">• Prompt IA précis selon l’exercice</li>
+          </ul>
+        </div>
+        <div class="v-arrow anim d4">›</div>
+        <div class="card anim d4" style="background:var(--forest); color:#fff; display:flex;flex-direction:column;">
+          <span class="pill" style="background:var(--sage);color:var(--forest);">V4</span>
+          <h3 style="margin:0.5em 0 0.15em;color:#fff;">Social &amp; Cloud 24/7</h3>
+          <hr class="sep" style="background:var(--matcha);" />
+          <ul class="clean">
+            <li style="color:#DDE3CE;">• Base cloud Turso SQLite 24/7</li>
+            <li style="color:#DDE3CE;">• Cercle d’amis + reset chaque lundi</li>
+            <li style="color:#DDE3CE;">• Anti-triche 75 % + notifs fin de chrono</li>
+            <li style="color:#DDE3CE;">• Cible finale : IA sur nos serveurs</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 : DESIGN THINKING -->
+    <section class="slide">
+      <div class="slide-head anim d1">
+        <span class="pill">Démarche d’innovation</span>
+        <h2>Les 6 étapes du Design Thinking appliquées</h2>
+      </div>
+      <div class="grid-3" style="flex:1; align-items:stretch;">
+        <div class="card anim d1" style="display:flex;flex-direction:column;justify-content:center;"><div style="display:flex;align-items:center;gap:0.7em;"><span class="pill matcha">01</span><h3>Empathie</h3></div><hr class="sep" /><p>Observer les douleurs dos/nuque, yeux et jambes des personnes assises 6–10 h/jour.</p></div>
+        <div class="card anim d2" style="display:flex;flex-direction:column;justify-content:center;"><div style="display:flex;align-items:center;gap:0.7em;"><span class="pill matcha">02</span><h3>Définition</h3></div><hr class="sep" /><p>Offrir des micro-pauses adaptées au niveau réel, rapides, guidées et sans matériel.</p></div>
+        <div class="card anim d3" style="display:flex;flex-direction:column;justify-content:center;"><div style="display:flex;align-items:center;gap:0.7em;"><span class="pill matcha-dk">03</span><h3>Idéation</h3></div><hr class="sep" /><p>Combiner calibrage 6 niveaux, IA Vision 5 s, plusieurs voix, personnalité libre et défis amis.</p></div>
+        <div class="card anim d4" style="display:flex;flex-direction:column;justify-content:center;"><div style="display:flex;align-items:center;gap:0.7em;"><span class="pill matcha-dk">04</span><h3>Prototype</h3></div><hr class="sep" /><p>Développer une Web App PWA légère (HTML/CSS/JS + API Node Vercel + Turso).</p></div>
+        <div class="card anim d5" style="display:flex;flex-direction:column;justify-content:center;"><div style="display:flex;align-items:center;gap:0.7em;"><span class="pill terra">05</span><h3>Test</h3></div><hr class="sep" /><p>Tester en conditions réelles (PC &amp; mobile) : caméra, latence IA, triche, persistance.</p></div>
+        <div class="card anim d6" style="display:flex;flex-direction:column;justify-content:center;"><div style="display:flex;align-items:center;gap:0.7em;"><span class="pill dark">06</span><h3>Apprentissage</h3></div><hr class="sep" /><p>Calibrage adaptatif (+1/-1), personnalités au choix, multilingue, UX mobile &amp; Turso 24/7.</p></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7 : PROTOTYPE / MVP -->
+    <section class="slide">
+      <div class="slide-head anim d1">
+        <span class="pill">Prototype / MVP</span>
+        <h2>Parcours utilisateur &amp; Architecture technique</h2>
+      </div>
+      <div class="grid-2" style="flex:1; align-items:stretch;">
+        <div style="display:flex;flex-direction:column;gap:0.75cqh;min-height:0;">
+          <h3 style="margin-bottom:0.2cqh;font-size:2.1cqw;">Parcours utilisateur complet</h3>
+          <div class="card anim d1 step-card is-selected" style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0.7cqw 1.05cqw;"><strong style="font-size:1.72cqw;">1. Connexion en 2 étapes</strong><p style="margin-top:0.15em;font-size:1.42cqw;">E-mail vérifié en base → mot de passe ou création sécurisée (PBKDF2).</p></div>
+          <div class="card anim d2 step-card" style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0.7cqw 1.05cqw;"><strong style="font-size:1.72cqw;">2. Estimation physique (7Q × 6N)</strong><p style="margin-top:0.15em;font-size:1.42cqw;">Calibrage sur 6 niveaux générant 96 variantes + 10 langues.</p></div>
+          <div class="card anim d3 step-card" style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0.7cqw 1.05cqw;"><strong style="font-size:1.72cqw;">3. Séance guidée IA &amp; Voix</strong><p style="margin-top:0.15em;font-size:1.42cqw;">Timer persistant + notifs, vérif posture 5 s, plusieurs voix &amp; personnalité personnalisée.</p></div>
+          <div class="card anim d4 step-card" style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0.7cqw 1.05cqw;"><strong style="font-size:1.72cqw;">4. Social hebdomadaire</strong><p style="margin-top:0.15em;font-size:1.42cqw;">Cercle privé d’amis par e-mail avec classement remis à zéro chaque lundi.</p></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.75cqh;min-height:0;">
+          <h3 style="margin-bottom:0.2cqh;font-size:2.1cqw;">Architecture technique sans bloat</h3>
+          <div class="grid-2" style="flex:1; gap:0.75em; min-height:0;">
+            <div class="tech-card anim d2"><div class="tech-head" style="background:var(--matcha);">Frontend PWA</div><div class="tech-body"><span>HTML / CSS / JS Vanilla</span><span>PWA offline-first + 10 langues</span><span>Interface responsive PC &amp; mobile</span></div></div>
+            <div class="tech-card anim d3"><div class="tech-head" style="background:var(--matcha-dk);">Backend &amp; Cloud DB</div><div class="tech-body"><span>Vercel Serverless (Node.js)</span><span>Turso SQLite HTTP API</span><span>Actif 24/7 sans pause</span></div></div>
+            <div class="tech-card anim d4"><div class="tech-head" style="background:var(--forest);">IA Vision &amp; Texte</div><div class="tech-body"><span>NVIDIA Nemotron 3.5 (&lt; 1 s)</span><span>3 personnalités (dont personnalisée)</span><span>Cible finale : IA sur nos serveurs</span></div></div>
+            <div class="tech-card anim d5"><div class="tech-head" style="background:var(--terra);">Voix &amp; Sécurité</div><div class="tech-body"><span>Plusieurs voix Fish Audio (Turso)</span><span>Anti-triche 75 % + notifs chrono</span><span>Suppression complète + audit amis</span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8 : TESTS -> APPRENTISSAGES -->
+    <section class="slide">
+      <div class="slide-head anim d1">
+        <span class="pill">Test → Apprentissage</span>
+        <h2>Ce que les tests réels nous ont appris</h2>
+      </div>
+      <div style="flex:1; min-height:0; display:flex; flex-direction:column; gap:0.55em;">
+        <div class="vs-row anim d1">
+          <div class="pill terra" style="width:100%;justify-content:center;padding:0.4em;">Problèmes détectés en test</div>
+          <div style="width:28px;"></div>
+          <div class="pill matcha-dk" style="width:100%;justify-content:center;padding:0.4em;">Solutions &amp; Apprentissages</div>
+        </div>
+        <div class="vs-row" style="flex:1;"><div class="vs-box bad anim d1">✗ Peur d’être filmé par la caméra au bureau</div><div class="v-arrow anim d6">➜</div><div class="vs-box good anim d6">✓ Caméra 100 % optionnelle, 0 vidéo stockée &amp; masquée si OFF</div></div>
+        <div class="vs-row" style="flex:1;"><div class="vs-box bad anim d2">✗ Un seul ton de coach ne convient pas à tout le monde</div><div class="v-arrow anim d7">➜</div><div class="vs-box good anim d7">✓ 3 personnalités (bienveillant, taquin ou personnalisée) &amp; plusieurs voix</div></div>
+        <div class="vs-row" style="flex:1;"><div class="vs-box bad anim d3">✗ Un exercice trop dur peut décourager l’utilisateur</div><div class="v-arrow anim d8">➜</div><div class="vs-box good anim d8">✓ L’IA détecte la difficulté et propose de baisser de -1 niveau</div></div>
+        <div class="vs-row" style="flex:1;"><div class="vs-box bad anim d4">✗ Besoin de pratiquer sur téléphone &amp; ne pas rater la fin</div><div class="v-arrow anim d9">➜</div><div class="vs-box good anim d9">✓ Web App PWA pensée mobile + notifications en fin de chrono</div></div>
+        <div class="vs-row" style="flex:1;"><div class="vs-box bad anim d5">✗ Classement figé ou triche en validant trop vite</div><div class="v-arrow anim d10">➜</div><div class="vs-box good anim d10">✓ Validation 75 % serveur + reset chaque lundi + Turso 24/7</div></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9 : RÉSULTATS -->
+    <section class="slide slide-results">
+      <div class="slide-head anim d1">
+        <span class="pill">Résultats</span>
+        <h2>Bilan chiffré &amp; Points forts du prototype</h2>
+      </div>
+      <div style="flex:1; min-height:0; display:flex; flex-direction:column; gap:1.5cqh;">
+        <div class="grid-4" style="flex:0.78; align-items:stretch;">
+          <div class="card anim d1" style="text-align:center;border-top:6px solid var(--matcha);display:flex;flex-direction:column;justify-content:center;padding:0.75cqw 0.9cqw;">
+            <div id="kpi96" style="font-size:4.2cqw;font-weight:800;color:var(--matcha);line-height:1.02;">96</div>
+            <p style="margin-top:0.25em;font-size:1.75cqw;">Variantes calibrées<br/>(16 exercices × 6 niveaux)</p>
+          </div>
+          <div class="card anim d2" style="text-align:center;border-top:6px solid var(--matcha-dk);display:flex;flex-direction:column;justify-content:center;padding:0.75cqw 0.9cqw;">
+            <div id="kpi5s" style="font-size:4.2cqw;font-weight:800;color:var(--matcha-dk);line-height:1.02;">5 sec</div>
+            <p style="margin-top:0.25em;font-size:1.75cqw;">Fréquence d’analyse<br/>posture IA en direct</p>
+          </div>
+          <div class="card anim d3" style="text-align:center;border-top:6px solid var(--forest);display:flex;flex-direction:column;justify-content:center;padding:0.75cqw 0.9cqw;">
+            <div style="font-size:4.2cqw;font-weight:800;color:var(--forest);line-height:1.02;">0 vidéo</div>
+            <p style="margin-top:0.25em;font-size:1.75cqw;">Enregistrée sur serveur<br/>(images éphémères)</p>
+          </div>
+          <div class="card anim d4" style="text-align:center;border-top:6px solid var(--terra);display:flex;flex-direction:column;justify-content:center;padding:0.75cqw 0.9cqw;">
+            <div style="font-size:4.2cqw;font-weight:800;color:var(--terra);line-height:1.02;">24/7</div>
+            <p style="margin-top:0.25em;font-size:1.75cqw;">Disponibilité cloud<br/>Vercel + Turso sans pause</p>
+          </div>
+        </div>
+        <div class="grid-2" style="flex:1.22; align-items:stretch;">
+          <div class="card white anim d5" style="display:flex;flex-direction:column;justify-content:center;">
+            <span class="pill matcha">Scénario démo live</span>
+            <ul class="clean">
+              <li style="font-size:1.9cqw;">• <strong>1. Connexion :</strong> e-mail, choix de langue &amp; calibrage adapté.</li>
+              <li style="font-size:1.9cqw;">• <strong>2. Séance caméra :</strong> retour IA en 5 s + voix Fish Audio.</li>
+              <li style="font-size:1.9cqw;">• <strong>3. Social :</strong> classement entre amis + reset du lundi.</li>
+            </ul>
+          </div>
+          <div class="card sage anim d6" style="display:flex;flex-direction:column;justify-content:center;">
+            <span class="pill dark">Ce qui fait la différence</span>
+            <ul class="clean">
+              <li style="font-size:1.88cqw;">• <strong>Accessible partout :</strong> PWA gratuite PC &amp; mobile, disponible en 10 langues.</li>
+              <li style="font-size:1.88cqw;">• <strong>Coach sur-mesure :</strong> personnalité personnalisée, plusieurs voix Fish Audio &amp; baisse -1 niv.</li>
+              <li style="font-size:1.88cqw;">• <strong>Fiabilité :</strong> anti-triche 75 %, notifs fin chrono, suppression compte &amp; reset lundi.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10 : DÉMO LIVE FENÊTRE MACOS -->
+    <section class="slide">
+      <div class="slide-head anim d1">
+        <span class="pill matcha">Démo Live</span>
+        <h2>Aperçu direct de l’application</h2>
+      </div>
+      <div class="anim d2" style="flex:1; min-height:0; width:82%; margin:0 auto; display:flex; flex-direction:column; border-radius:16px; overflow:hidden; border:2px solid var(--matcha); box-shadow:0 18px 44px rgba(28,33,27,0.18); background:var(--forest);">
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:0.75em 1.2em; background:var(--forest-alt); border-bottom:1px solid rgba(255,255,255,0.12);">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span style="width:13px;height:13px;border-radius:50%;background:#FF5F56;display:inline-block;"></span>
+            <span style="width:13px;height:13px;border-radius:50%;background:#FFBD2E;display:inline-block;"></span>
+            <span style="width:13px;height:13px;border-radius:50%;background:#27C93F;display:inline-block;"></span>
+          </div>
+          <div style="background:var(--forest); color:var(--sage); padding:0.35em 1.4em; border-radius:999px; font-size:clamp(13px,1.15vw,17px); font-weight:700; border:1px solid rgba(91,127,50,0.45);">
+            innovation-entraineur.vercel.app
+          </div>
+          <button type="button" id="btnReloadDemo" style="background:var(--matcha); color:#fff; border:none; border-radius:999px; padding:0.35em 0.9em; font-size:clamp(12px,1vw,15px); font-weight:700; cursor:pointer;">↻ Recharger</button>
+        </div>
+        <div id="fakeDemoStage" style="position:relative; flex:1; background:#F7F7F2; overflow:hidden;">
+          <iframe id="liveAppFrame" src="./Presentation-Demo-App.html" title="EntrAIneur App" style="width:100%; height:100%; border:none; background:#F7F7F2;"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11 : CONCLUSION -->
+    <section class="slide is-dark">
+      <div class="grid-2" style="flex:1; align-items:center; gap:4%;">
+        <div>
+          <span class="pill matcha anim d1">Conclusion &amp; Perspectives</span>
+          <h2 class="anim d2" style="font-size:3.6cqw;margin-top:0.35em;line-height:1.12;">
+            EntrAIneur transforme une pause de 50 secondes en réflexe santé.
+          </h2>
+          <div class="card anim d3" style="background:var(--forest-alt);border-color:var(--matcha);margin-top:1.3em;">
+            <strong style="color:var(--sage);font-size:1.75cqw;">Prototype → Vision finale</strong>
+            <ul class="clean" style="margin-top:0.6em;">
+              <li style="color:#fff;">• Étape actuelle : Prototype / MVP fonctionnel validé</li>
+              <li style="color:#fff;">• Prochaine étape : App mobile + Site web complets</li>
+              <li style="color:#fff;">• IA hébergée sur nos propres serveurs (100 % souveraine)</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card anim d4" style="padding:2cqw; background:var(--forest-alt); border-color:var(--matcha); color:#fff;">
+          <span class="pill matcha">Questions / Réponses</span>
+          <h3 style="font-size:2.6cqw;margin:0.5em 0 0.6em; color:#fff;">Merci pour votre écoute !<br/>Place à vos questions.</h3>
+          <hr class="sep" style="background:rgba(255,255,255,0.16);" />
+          <div style="padding-top:0.4em;font-size:1.85cqw;line-height:1.5;color:var(--sage);">
+            <strong style="color:#fff;">App en ligne :</strong><br/>innovation-entraineur.vercel.app<br/><br/>
+            <strong style="color:#fff;">Code source :</strong><br/>github.com/NaelVuille/Innovation-EntrAIneur<br/><br/>
+            <strong style="color:#fff;">Équipe :</strong> Naël, Bixente &amp; Esteban
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="footer-bar is-dark" id="globalFooter">
+      <span>EntrAIneur · Module 241 (241-TS-02)</span>
+      <span id="footerPage">01 / 10</span>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const progress = document.getElementById('topProgress');
+  const globalFooter = document.getElementById('globalFooter');
+  const footerPage = document.getElementById('footerPage');
+  let idx = 0;
+
+  const NEXT_KEYS = new Set(['ArrowRight', 'PageDown', 'ArrowDown', ' ', 'Enter', 'MediaTrackNext', 'n', 'N']);
+  const PREV_KEYS = new Set(['ArrowLeft', 'PageUp', 'ArrowUp', 'Backspace', 'MediaTrackPrevious', 'p', 'P']);
+  const NEXT_CODES = new Set(['ArrowRight', 'PageDown', 'ArrowDown', 'Space', 'Enter', 'MediaTrackNext']);
+  const PREV_CODES = new Set(['ArrowLeft', 'PageUp', 'ArrowUp', 'Backspace', 'MediaTrackPrevious']);
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
+  function showSlide(n) {
+    idx = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => s.classList.toggle('is-active', i === idx));
+    progress.style.width = `${((idx + 1) / slides.length) * 100}%`;
+    footerPage.textContent = `${String(idx + 1).padStart(2, '0')} / ${slides.length}`;
+    globalFooter.classList.toggle('is-dark', slides[idx].classList.contains('is-dark'));
+
+    // Animate /10 bars when entering Slide 4
+    document.querySelectorAll('.bar-fill').forEach((b) => {
+      b.style.width = idx === 3 ? b.dataset.w : '0%';
+    });
+
+    // Count-up KPIs when entering Slide 9
+    if (idx === 8) {
+      const kpi96 = document.getElementById('kpi96');
+      const kpi5s = document.getElementById('kpi5s');
+      let v = 0;
+      const t = setInterval(() => {
+        v += 6;
+        if (v >= 96) { kpi96.textContent = '96'; kpi5s.textContent = '5 sec'; clearInterval(t); }
+        else { kpi96.textContent = String(v); kpi5s.textContent = `${Math.min(5, Math.ceil(v / 19))} sec`; }
+      }, 30);
+    }
+
+    // Notify Slide 10 live demo iframe when entering/leaving Slide 10
+    const frameWin = document.getElementById('liveAppFrame')?.contentWindow;
+    if (frameWin) {
+      frameWin.postMessage({ type: 'DEMO_ACTIVE', active: idx === 9 }, '*');
+    }
+  }
+
+  function handleNavKey(key, code) {
+    if (key === 'F5' || code === 'F5' || key === 'f' || key === 'F') {
+      toggleFullscreen();
+      return true;
+    }
+    if (NEXT_KEYS.has(key) || NEXT_CODES.has(code)) { showSlide(idx + 1); return true; }
+    if (PREV_KEYS.has(key) || PREV_CODES.has(code)) { showSlide(idx - 1); return true; }
+    return false;
+  }
+
+  // Interactive step cards on Slide 7
+  document.querySelectorAll('.step-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.step-card').forEach((c) => c.classList.remove('is-selected'));
+      card.classList.add('is-selected');
+    });
+  });
+
+  // Click Coach IA box on Slide 1 to cycle feedback immediately
+  let cueIdx = 0;
+  document.querySelector('.coach-live')?.addEventListener('click', () => {
+    cueIdx = (cueIdx + 1) % cues.length;
+    heroCoach.textContent = cues[cueIdx];
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (handleNavKey(e.key, e.code)) {
+      e.preventDefault();
+    }
+  });
+
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler('nexttrack', () => showSlide(idx + 1));
+      navigator.mediaSession.setActionHandler('previoustrack', () => showSlide(idx - 1));
+    } catch (_) {}
+  }
+
+  // Galaxy Watch bezel / Bluetooth touchpad scroll support (debounced)
+  let lastWheelAt = 0;
+  document.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) < 40) return;
+    const now = Date.now();
+    if (now - lastWheelAt < 500) return;
+    lastWheelAt = now;
+    if (e.deltaY > 0) showSlide(idx + 1);
+    else showSlide(idx - 1);
+  }, { passive: true });
+
+  // Live smooth timer animation on Slide 1
+  const heroTimer = document.getElementById('heroTimer');
+  const heroGauge = document.getElementById('heroGauge');
+  const heroCoach = document.getElementById('heroCoachText');
+  const cues = [
+    '« Nickel, épaules bien ouvertes, garde le rythme ! »',
+    '« Parfait, respire calmement et allonge le dos. »',
+    '« Top, garde les épaules basses ! »'
+  ];
+  let sec = 180;
+  let timerPaused = false;
+  document.getElementById('heroTimerBox')?.addEventListener('click', () => {
+    timerPaused = !timerPaused;
+  });
+  setInterval(() => {
+    if (timerPaused) return;
+    sec = sec <= 1 ? 180 : sec - 1;
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    heroTimer.textContent = `${m}:${s}`;
+    heroGauge.style.width = `${(sec / 180) * 100}%`;
+    if (sec % 15 === 0) {
+      heroCoach.textContent = cues[(sec / 15) % cues.length];
+    }
+  }, 1000);
+
+  // Slide 10 demo reload, iframe load sync & keyboard forwarding
+  const liveFrame = document.getElementById('liveAppFrame');
+  liveFrame?.addEventListener('load', () => {
+    liveFrame.contentWindow?.postMessage({ type: 'DEMO_ACTIVE', active: idx === 9 }, '*');
+  });
+
+  document.getElementById('btnReloadDemo')?.addEventListener('click', () => {
+    const fw = liveFrame?.contentWindow;
+    if (fw) {
+      fw.postMessage({ type: 'DEMO_RESTART' }, '*');
+    } else if (liveFrame) {
+      liveFrame.src = liveFrame.src;
+    }
+  });
+
+  window.addEventListener('message', (e) => {
+    const msg = e.data;
+    if (!msg || msg.type !== 'DECK_NAV') return;
+    handleNavKey(msg.key, msg.code);
+  });
+
+  showSlide(0);
+})();
+</script>
+</body>
+</html>
