@@ -254,7 +254,8 @@
     if (found?.name) return found.name;
     const sel = $('#selectCoachVoice');
     if (sel && sel.selectedIndex >= 0) {
-      return sel.options[sel.selectedIndex]?.textContent || '';
+      const opt = sel.options[sel.selectedIndex];
+      return opt?.dataset?.voiceName || opt?.textContent || '';
     }
     return '';
   }
@@ -282,10 +283,15 @@
       return a.localeCompare(b);
     });
 
+    const stripLangTag = (name) => String(name || '').replace(/\s*\(\s*[a-z]{2}\s*\)\s*$/i, '').trim() || String(name || 'Voix');
     const renderOpts = (list) =>
       [...list]
         .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-        .map((v) => `<option value="${esc(v.voiceId || '')}">${esc(v.name || 'Voix (Fr)')}</option>`)
+        .map((v) => {
+          const fullName = v.name || 'Voix (Fr)';
+          const cleanLabel = stripLangTag(fullName);
+          return `<option value="${esc(v.voiceId || '')}" data-voice-name="${esc(fullName)}">${esc(cleanLabel)}</option>`;
+        })
         .join('');
 
     if (langCodes.length > 1) {
@@ -1553,9 +1559,8 @@
       const btn = $('#btnTestCoachVoice');
       const sel = $('#selectCoachVoice');
       const voiceId = sel?.value || '';
-      const voiceName = sel && sel.selectedIndex >= 0
-        ? sel.options[sel.selectedIndex]?.textContent || ''
-        : '';
+      const opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+      const voiceName = opt?.dataset?.voiceName || opt?.textContent || '';
       if (btn) {
         btn.disabled = true;
         btn.textContent = 'Lecture…';
