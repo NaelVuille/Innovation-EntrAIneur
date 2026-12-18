@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cadence-ia-v54';
+const CACHE_NAME = 'cadence-ia-v56';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -13,7 +13,9 @@ const ASSETS_TO_CACHE = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon.svg'
+  './icons/icon.svg',
+  './assets/ads/umacards-banner-horizontal.jpg',
+  './assets/ads/umacards-banner-vertical.jpg'
 ];
 
 self.addEventListener('install', (event) => {

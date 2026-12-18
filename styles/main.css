@@ -1620,11 +1620,14 @@ html[data-theme="dark"] .toggle-switch:checked::before {
     grid-row: 2;
   }
 
-  .hardware-timer-cell {
+  .dashboard-side-col {
     grid-column: 2;
     grid-row: 1 / span 2;
     position: sticky;
     top: 5.5rem;
+  }
+
+  .hardware-timer-cell {
     padding: 1.65rem;
     gap: 1rem;
   }
@@ -1656,5 +1659,106 @@ html[data-theme="dark"] .toggle-switch:checked::before {
   .settings-layout {
     grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
     gap: 1.75rem;
+  }
+}
+
+/* ==========================================================================
+   PUBLICITÉS PARTENAIRE (UMACARDS)
+   ========================================================================== */
+.ad-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.ad-slot--center {
+  align-items: center;
+}
+
+.ad-slot-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  line-height: 1;
+}
+
+.ad-banner {
+  display: block;
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 79, 154, 0.38);
+  background-color: #0b0b0c;
+  box-shadow: 0 6px 20px rgba(28, 33, 27, 0.14);
+  text-decoration: none;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), border-color 180ms var(--ease);
+}
+
+.ad-banner:hover,
+.ad-banner:focus-visible {
+  transform: translateY(-2px);
+  border-color: #ff4f9a;
+  box-shadow: 0 10px 26px rgba(255, 79, 154, 0.25);
+  outline: none;
+}
+
+.ad-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ad-banner--horizontal {
+  width: 100%;
+}
+
+.ad-banner--vertical {
+  width: 100%;
+  max-width: 215px;
+}
+
+.ad-strip-auth-bottom {
+  max-width: var(--max-w);
+  margin: 1.5rem auto 0;
+  padding-inline: clamp(0.95rem, 3.5vw, 2.75rem);
+}
+
+.ad-strip-bottom {
+  margin-top: 1.35rem;
+}
+
+.dashboard-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  align-items: stretch;
+}
+
+.settings-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.ad-with-sidebar {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .ad-with-sidebar {
+    grid-template-columns: minmax(0, 1fr) 195px;
+    gap: 1.5rem;
+  }
+
+  .ad-sidebar-sticky {
+    position: sticky;
+    top: 5.5rem;
   }
 }

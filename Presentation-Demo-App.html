@@ -65,11 +65,33 @@
       grid-row: 2;
     }
 
-    .hardware-timer-cell {
+    .dashboard-side-col {
       grid-column: 2;
       grid-row: 1 / span 2;
       position: sticky;
       top: 4.5rem;
+    }
+
+    .hardware-timer-cell {
+      position: static !important;
+    }
+
+    .ad-with-sidebar {
+      grid-template-columns: minmax(0, 1fr) 160px !important;
+      gap: 1.25rem !important;
+    }
+
+    .ad-sidebar-sticky {
+      position: sticky;
+      top: 4.5rem;
+    }
+
+    .ad-banner--vertical {
+      max-width: 165px;
+    }
+
+    .ad-strip-auth-bottom {
+      margin-top: 1.1rem;
     }
 
     .exercise-grid {
@@ -315,6 +337,13 @@
           </form>
         </div>
       </div>
+
+      <div class="ad-slot ad-strip-auth-bottom">
+        <span class="ad-slot-label">Partenaire · Publicité</span>
+        <a class="ad-banner ad-banner--horizontal" href="https://edu-umacards.odoo.com/" target="_blank" rel="noopener noreferrer" aria-label="UmaCards — Votre shop TCG en Suisse, boosters et displays. Visiter le shop.">
+          <img src="./assets/ads/umacards-banner-horizontal.jpg" alt="UmaCards — Votre shop TCG en Suisse, boosters et displays, -10% shop discount, livraison en Suisse" loading="eager" />
+        </a>
+      </div>
     </section>
 
     <!-- ================================================================
@@ -353,22 +382,31 @@
               </p>
             </div>
 
-            <aside class="hardware-timer-cell" aria-label="Rappel de pause">
-              <div class="hardware-clock-head">
-                <span class="meta-label" data-i18n="today.nextBreak">Prochaine pause</span>
-                <span class="meta-label" id="sitTimerStatus">Toutes les 45 minutes</span>
+            <div class="dashboard-side-col">
+              <aside class="hardware-timer-cell" aria-label="Rappel de pause">
+                <div class="hardware-clock-head">
+                  <span class="meta-label" data-i18n="today.nextBreak">Prochaine pause</span>
+                  <span class="meta-label" id="sitTimerStatus">Toutes les 45 minutes</span>
+                </div>
+
+                <div class="digital-readout" id="sitTimerDisplay">45:00</div>
+
+                <div class="hardware-gauge" aria-hidden="true">
+                  <div class="hardware-gauge-fill" id="sitGaugeFill"></div>
+                </div>
+
+                <button type="button" class="btn btn-primary" id="btnToggleSitTimer">
+                  <span>Activer le rappel</span>
+                </button>
+              </aside>
+
+              <div class="ad-slot ad-slot--center">
+                <span class="ad-slot-label">Partenaire · Publicité</span>
+                <a class="ad-banner ad-banner--vertical" href="https://edu-umacards.odoo.com/" target="_blank" rel="noopener noreferrer" aria-label="UmaCards — Boosters et displays TCG Suisse. Visiter le shop.">
+                  <img src="./assets/ads/umacards-banner-vertical.jpg" alt="UmaCards — Boosters et displays TCG Suisse, 1 display/mois, -10% subscriber, livraison Suisse" loading="eager" />
+                </a>
               </div>
-
-              <div class="digital-readout" id="sitTimerDisplay">45:00</div>
-
-              <div class="hardware-gauge" aria-hidden="true">
-                <div class="hardware-gauge-fill" id="sitGaugeFill"></div>
-              </div>
-
-              <button type="button" class="btn btn-primary" id="btnToggleSitTimer">
-                <span>Activer le rappel</span>
-              </button>
-            </aside>
+            </div>
 
             <div class="dashboard-exercises-col">
               <div class="filter-bar" id="zoneSelector" role="radiogroup" aria-label="Zone ciblée">
@@ -393,6 +431,13 @@
               <div id="todayUpgradeBanner" class="upgrade-banner" hidden></div>
 
               <div class="exercise-grid" id="exerciseList"></div>
+
+              <div class="ad-slot ad-strip-bottom">
+                <span class="ad-slot-label">Partenaire · Publicité</span>
+                <a class="ad-banner ad-banner--horizontal" href="https://edu-umacards.odoo.com/" target="_blank" rel="noopener noreferrer" aria-label="UmaCards — Votre shop TCG en Suisse, boosters et displays. Visiter le shop.">
+                  <img src="./assets/ads/umacards-banner-horizontal.jpg" alt="UmaCards — Votre shop TCG en Suisse, boosters et displays, -10% shop discount, livraison en Suisse" loading="eager" />
+                </a>
+              </div>
             </div>
 
           </div>
@@ -477,34 +522,54 @@
               <div id="coachDowngradeBanner" class="upgrade-banner" hidden></div>
             </div>
           </section>
+
+          <div class="ad-slot ad-strip-bottom">
+            <span class="ad-slot-label">Partenaire · Publicité</span>
+            <a class="ad-banner ad-banner--horizontal" href="https://edu-umacards.odoo.com/" target="_blank" rel="noopener noreferrer" aria-label="UmaCards — Votre shop TCG en Suisse, boosters et displays. Visiter le shop.">
+              <img src="./assets/ads/umacards-banner-horizontal.jpg" alt="UmaCards — Votre shop TCG en Suisse, boosters et displays, -10% shop discount, livraison en Suisse" loading="eager" />
+            </a>
+          </div>
         </div>
       </main>
 
       <!-- VUE 03 : PROGRÈS -->
       <main class="view-panel" id="view-stats">
         <div class="wrap">
-          <div class="stats-cards">
-            <div class="stat-card is-highlight">
-              <span class="meta-label" data-i18n="stats.points">Points cumulés</span>
-              <span class="stat-val" id="statPoints">148</span>
-              <div class="meter-track">
-                <div class="meter-fill" id="levelProgressBar"></div>
+          <div class="ad-with-sidebar">
+            <div>
+              <div class="stats-cards">
+                <div class="stat-card is-highlight">
+                  <span class="meta-label" data-i18n="stats.points">Points cumulés</span>
+                  <span class="stat-val" id="statPoints">148</span>
+                  <div class="meter-track">
+                    <div class="meter-fill" id="levelProgressBar"></div>
+                  </div>
+                  <span class="meta-label" id="levelBadge" style="margin-top: 0.55rem;">NIVEAU 02</span>
+                </div>
+
+                <div class="stat-card">
+                  <span class="meta-label" data-i18n="stats.breaks">Pauses validées</span>
+                  <span class="stat-val" id="statBreaks">4</span>
+                </div>
+
+                <div class="stat-card">
+                  <span class="meta-label" data-i18n="stats.minutes">Minutes actives</span>
+                  <span class="stat-val" id="statMinutes">4</span>
+                </div>
               </div>
-              <span class="meta-label" id="levelBadge" style="margin-top: 0.55rem;">NIVEAU 02</span>
+
+              <div class="category-stats-grid" id="categoryStatsGrid"></div>
             </div>
 
-            <div class="stat-card">
-              <span class="meta-label" data-i18n="stats.breaks">Pauses validées</span>
-              <span class="stat-val" id="statBreaks">4</span>
-            </div>
-
-            <div class="stat-card">
-              <span class="meta-label" data-i18n="stats.minutes">Minutes actives</span>
-              <span class="stat-val" id="statMinutes">4</span>
-            </div>
+            <aside class="ad-sidebar-sticky">
+              <div class="ad-slot ad-slot--center">
+                <span class="ad-slot-label">Partenaire · Publicité</span>
+                <a class="ad-banner ad-banner--vertical" href="https://edu-umacards.odoo.com/" target="_blank" rel="noopener noreferrer" aria-label="UmaCards — Boosters et displays TCG Suisse. Visiter le shop.">
+                  <img src="./assets/ads/umacards-banner-vertical.jpg" alt="UmaCards — Boosters et displays TCG Suisse, 1 display/mois, -10% subscriber, livraison Suisse" loading="eager" />
+                </a>
+              </div>
+            </aside>
           </div>
-
-          <div class="category-stats-grid" id="categoryStatsGrid"></div>
         </div>
       </main>
 
@@ -539,6 +604,13 @@
             <div id="friendRequestsBox" class="friend-requests-box" hidden></div>
             <div id="leaderboardList" style="margin-top: 1rem;"></div>
           </div>
+
+          <div class="ad-slot ad-strip-bottom">
+            <span class="ad-slot-label">Partenaire · Publicité</span>
+            <a class="ad-banner ad-banner--horizontal" href="https://edu-umacards.odoo.com/" target="_blank" rel="noopener noreferrer" aria-label="UmaCards — Votre shop TCG en Suisse, boosters et displays. Visiter le shop.">
+              <img src="./assets/ads/umacards-banner-horizontal.jpg" alt="UmaCards — Votre shop TCG en Suisse, boosters et displays, -10% shop discount, livraison en Suisse" loading="eager" />
+            </a>
+          </div>
         </div>
       </main>
 
@@ -546,7 +618,8 @@
       <main class="view-panel" id="view-profile">
         <div class="wrap">
           <section class="settings-layout">
-            <div class="settings-summary-cell">
+            <div class="settings-side-col">
+              <div class="settings-summary-cell">
               <span class="meta-label" id="profileAccountMeta">NAËL // NAEL@EXEMPLE.CH</span>
               <h2 id="profileLevelTitle" style="margin-top: 0.45rem;">Rythme équilibré</h2>
               <p id="profileLevelDesc" class="muted" style="margin-top: 0.5rem;"></p>
@@ -616,6 +689,14 @@
                 <button type="button" class="btn btn-danger" id="btnDeleteAccount" style="width: 100%;">
                   <span data-i18n="settings.deleteAcc">Supprimer mon compte</span>
                 </button>
+              </div>
+            </div>
+
+              <div class="ad-slot ad-slot--center">
+                <span class="ad-slot-label">Partenaire · Publicité</span>
+                <a class="ad-banner ad-banner--vertical" href="https://edu-umacards.odoo.com/" target="_blank" rel="noopener noreferrer" aria-label="UmaCards — Boosters et displays TCG Suisse. Visiter le shop.">
+                  <img src="./assets/ads/umacards-banner-vertical.jpg" alt="UmaCards — Boosters et displays TCG Suisse, 1 display/mois, -10% subscriber, livraison Suisse" loading="eager" />
+                </a>
               </div>
             </div>
 
