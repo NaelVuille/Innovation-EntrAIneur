@@ -1762,3 +1762,28 @@ html[data-theme="dark"] .toggle-switch:checked::before {
     top: 5.5rem;
   }
 }
+
+@media (max-width: 899px) {
+  /* Masque les bannières verticales (format colonne desktop) sur mobile pour éviter un bloc géant au milieu de la page */
+  .ad-sidebar-sticky,
+  .ad-slot--center,
+  .ad-slot:has(.ad-banner--vertical) {
+    display: none;
+  }
+
+  .ad-strip-bottom {
+    margin-top: 1rem;
+  }
+
+  .ad-strip-auth-bottom {
+    margin-top: 1rem;
+    padding-inline: 0.95rem;
+  }
+
+  .ad-strip-bottom .ad-banner--horizontal,
+  .ad-strip-auth-bottom .ad-banner--horizontal {
+    border-radius: var(--radius-sm);
+    max-width: 540px;
+    margin-inline: auto;
+  }
+}
