@@ -22,6 +22,8 @@ $envVars = @{
   "NVIDIA_API_KEY"      = ""
   "NVIDIA_TEXT_MODEL"   = "nvidia/nemotron-3.5-lightning-30b-a3b"
   "NVIDIA_VISION_MODEL" = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+  "GEMINI_API_KEY"      = ""
+  "GEMINI_MODEL"        = "gemini-3.5-flash-lite"
   "FISH_AUDIO_API_KEY"  = ""
   "FISH_AUDIO_VOICE_ID" = ""
   "FISH_AUDIO_MODEL"    = "s2.1-pro"
@@ -33,7 +35,7 @@ if (Test-Path $envFile) {
     $line = $_.Trim()
     if ($line -and -not $line.StartsWith("#") -and $line.Contains("=")) {
       $parts = $line.Split("=", 2)
-      $envVars[$parts[0].Trim()] = $parts[1].Trim()
+      $envVars[$parts[0].Trim()] = $parts[1].Trim().Trim('"').Trim("'")
     }
   }
 }
@@ -48,7 +50,9 @@ Write-Host "  ENTR-AI-NEUR // SERVEUR LOCAL" -ForegroundColor White
 Write-Host "  URL : http://localhost:$port/" -ForegroundColor Green
 Write-Host "  Fichier utilisateurs : $usersFile" -ForegroundColor Cyan
 $hasKey = $envVars["NVIDIA_API_KEY"].StartsWith("nvapi-") -and -not $envVars["NVIDIA_API_KEY"].Contains("METTRE_VOTRE_CLE")
-Write-Host ("  Cle .env NVIDIA : " + ($(if ($hasKey) { "CHARGEE" } else { "NON CONFIGUREE (mode local actif)" }))) -ForegroundColor Yellow
+$hasGeminiKey = -not [string]::IsNullOrWhiteSpace($envVars["GEMINI_API_KEY"]) -and $envVars["GEMINI_API_KEY"].Length -gt 10 -and -not $envVars["GEMINI_API_KEY"].Contains("METTRE_VOTRE_CLE")
+Write-Host ("  Cle .env NVIDIA : " + ($(if ($hasKey) { "CHARGEE" } else { "NON CONFIGUREE" }))) -ForegroundColor Yellow
+Write-Host ("  Cle .env GEMINI : " + ($(if ($hasGeminiKey) { "CHARGEE (secours actif)" } else { "NON CONFIGUREE" }))) -ForegroundColor Yellow
 Write-Host "  Appuyez sur Ctrl+C pour arreter."
 Write-Host ""
 
@@ -845,59 +849,111 @@ try {
       continue
     }
 
-    # --- RELAIS IA NVIDIA ---
+    # --- RELAIS IA (NVIDIA + SECOURS GEMINI GRATUIT) ---
+    if ($path -eq "/api/coach" -and $req.HttpMethod -eq "GET") {
+      Send-Json $res 200 @{
+        ok = $true
+        configured = ($hasKey -or $hasGeminiKey)
+        nvidiaConfigured = $hasKey
+        geminiConfigured = $hasGeminiKey
+        textModel = $envVars["NVIDIA_TEXT_MODEL"]
+        visionModel = $envVars["NVIDIA_VISION_MODEL"]
+        geminiModel = $envVars["GEMINI_MODEL"]
+      }
+      continue
+    }
+
     if ($path -eq "/api/coach" -and $req.HttpMethod -eq "POST") {
-      if (-not $hasKey) {
-        Send-Json $res 503 @{ error = "NVIDIA_API_KEY absente ou placeholder dans .env" }
+      if (-not $hasKey -and -not $hasGeminiKey) {
+        Send-Json $res 503 @{ error = "Aucune clé IA configurée dans .env (NVIDIA_API_KEY ou GEMINI_API_KEY)"; code = "MISSING_API_KEY" }
         continue
       }
 
       $payload = Read-RequestBody $req
       $hasImage = $null -ne $payload.imageBase64 -and "$($payload.imageBase64)".Length -gt 20
-      $defaultVision = "nvidia/nemotron-3.5-super-vl-120b-a12b"
-      $defaultText = "nvidia/nemotron-3.5-lightning-30b-a3b"
-      $retiredModels = @("meta/llama-3.2-11b-vision-instruct", "meta/llama-3.2-90b-vision-instruct", "meta/llama-3.3-70b-instruct")
-      $configuredModel = if ($hasImage) { "$($envVars['NVIDIA_VISION_MODEL'])".Trim() } else { "$($envVars['NVIDIA_TEXT_MODEL'])".Trim() }
-      $model = if ([string]::IsNullOrWhiteSpace($configuredModel) -or ($retiredModels -contains $configuredModel)) {
-        if ($hasImage) { $defaultVision } else { $defaultText }
-      } else {
-        $configuredModel
-      }
+      $lastError = ""
 
-      $userContent = if ($hasImage) {
-        @(
-          @{ type = "text"; text = "$($payload.prompt)" },
-          @{ type = "image_url"; image_url = @{ url = "$($payload.imageBase64)" } }
-        )
-      } else {
-        "$($payload.prompt)"
-      }
-
-      $nimBody = @{
-        model = $model
-        messages = @(
-          @{ role = "system"; content = "$($payload.systemPrompt)" },
-          @{ role = "user"; content = $userContent }
-        )
-        max_tokens = 120
-        temperature = 0.25
-        chat_template_kwargs = @{ enable_thinking = $false }
-      } | ConvertTo-Json -Depth 10
-
-      try {
-        $nimRes = Invoke-RestMethod -Uri "https://integrate.api.nvidia.com/v1/chat/completions" `
-          -Method Post `
-          -Headers @{ "Authorization" = "Bearer $($envVars['NVIDIA_API_KEY'])"; "Content-Type" = "application/json" } `
-          -Body ([System.Text.Encoding]::UTF8.GetBytes($nimBody))
-        $reply = "$($nimRes.choices[0].message.content)".Trim()
-        if ([string]::IsNullOrWhiteSpace($reply)) {
-          Send-Json $res 502 @{ error = "Réponse vide du modèle IA" }
+      if ($hasKey) {
+        $defaultVision = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+        $defaultText = "nvidia/nemotron-3.5-lightning-30b-a3b"
+        $retiredModels = @("meta/llama-3.2-11b-vision-instruct", "meta/llama-3.2-90b-vision-instruct", "meta/llama-3.3-70b-instruct")
+        $configuredModel = if ($hasImage) { "$($envVars['NVIDIA_VISION_MODEL'])".Trim() } else { "$($envVars['NVIDIA_TEXT_MODEL'])".Trim() }
+        $model = if ([string]::IsNullOrWhiteSpace($configuredModel) -or ($retiredModels -contains $configuredModel)) {
+          if ($hasImage) { $defaultVision } else { $defaultText }
         } else {
-          Send-Json $res 200 @{ reply = $reply; model = $model }
+          $configuredModel
         }
-      } catch {
-        Send-Json $res 502 @{ error = $_.Exception.Message }
+
+        $userContent = if ($hasImage) {
+          @(
+            @{ type = "text"; text = "$($payload.prompt)" },
+            @{ type = "image_url"; image_url = @{ url = "$($payload.imageBase64)" } }
+          )
+        } else {
+          "$($payload.prompt)"
+        }
+
+        $nimBody = @{
+          model = $model
+          messages = @(
+            @{ role = "system"; content = "$($payload.systemPrompt)" },
+            @{ role = "user"; content = $userContent }
+          )
+          max_tokens = 140
+          temperature = 0.25
+          chat_template_kwargs = @{ enable_thinking = $false }
+        } | ConvertTo-Json -Depth 10
+
+        try {
+          $nimRes = Invoke-RestMethod -Uri "https://integrate.api.nvidia.com/v1/chat/completions" `
+            -Method Post `
+            -Headers @{ "Authorization" = "Bearer $($envVars['NVIDIA_API_KEY'])"; "Content-Type" = "application/json" } `
+            -Body ([System.Text.Encoding]::UTF8.GetBytes($nimBody))
+          $reply = "$($nimRes.choices[0].message.content)".Trim()
+          if (-not [string]::IsNullOrWhiteSpace($reply)) {
+            Send-Json $res 200 @{ reply = $reply; model = $model; provider = "nvidia" }
+            continue
+          }
+          $lastError = "Réponse vide du modèle IA NVIDIA"
+        } catch {
+          $lastError = $_.Exception.Message
+        }
       }
+
+      if ($hasGeminiKey) {
+        $geminiModel = if ([string]::IsNullOrWhiteSpace($envVars["GEMINI_MODEL"])) { "gemini-3.5-flash-lite" } else { $envVars["GEMINI_MODEL"] }
+        $gParts = @(
+          @{ text = $(if ([string]::IsNullOrWhiteSpace("$($payload.prompt)")) { "Analyse cette posture." } else { "$($payload.prompt)" }) }
+        )
+        if ($hasImage) {
+          $imgStr = "$($payload.imageBase64)"
+          if ($imgStr -match "^data:([^;]+);base64,(.+)$") {
+            $gParts += @{ inlineData = @{ mimeType = $Matches[1]; data = $Matches[2] } }
+          } else {
+            $gParts += @{ inlineData = @{ mimeType = "image/jpeg"; data = $imgStr } }
+          }
+        }
+        $gBody = @{
+          systemInstruction = @{ parts = @(@{ text = $(if ([string]::IsNullOrWhiteSpace("$($payload.systemPrompt)")) { "Tu es un coach posture cru, taquin et ultra bref en français." } else { "$($payload.systemPrompt)" }) }) }
+          contents = @(@{ role = "user"; parts = $gParts })
+          generationConfig = @{ maxOutputTokens = 140; temperature = 0.25 }
+        } | ConvertTo-Json -Depth 10
+
+        try {
+          $gUri = "https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=$($envVars['GEMINI_API_KEY'])"
+          $gRes = Invoke-RestMethod -Uri $gUri -Method Post -Headers @{ "Content-Type" = "application/json" } -Body ([System.Text.Encoding]::UTF8.GetBytes($gBody))
+          $gReply = (($gRes.candidates[0].content.parts | ForEach-Object { $_.text }) -join "").Trim()
+          if (-not [string]::IsNullOrWhiteSpace($gReply)) {
+            Send-Json $res 200 @{ reply = $gReply; model = $geminiModel; provider = "gemini" }
+            continue
+          }
+          $lastError = "Réponse vide du modèle Gemini"
+        } catch {
+          $lastError = $_.Exception.Message
+        }
+      }
+
+      Send-Json $res 502 @{ error = $lastError; code = "UPSTREAM_ERROR" }
       continue
     }
 

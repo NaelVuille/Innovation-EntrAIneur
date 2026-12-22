@@ -38,6 +38,7 @@ Application web responsive (PC et mobile, installable en PWA) conçue pour les p
    - `TURSO_DATABASE_URL` = votre URL Turso (`libsql://...`)
    - `TURSO_AUTH_TOKEN` = votre jeton Turso
    - `NVIDIA_API_KEY` = votre clé `nvapi-...` *(optionnel)*
+   - `GEMINI_API_KEY` = votre clé Google AI Studio gratuite (`aistudio.google.com/apikey`) *(optionnel : prend automatiquement le relais si NVIDIA est en panne)*
    - `FISH_AUDIO_API_KEY` = votre clé API Fish Audio *(optionnel : voix neuronale en direct ; sans elle, la voix navigateur prend le relais)*
    - `FISH_AUDIO_VOICE_ID` = ID d'un modèle vocal Fish Audio *(optionnel)*
 3. Cliquez sur **Deploy** (ou **Redeploy**) : votre site est en ligne sans jamais se mettre en veille après 7 jours.

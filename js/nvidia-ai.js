@@ -8,9 +8,22 @@ window.CadenceAI = (() => {
   let ttsAbort = null;
   const sampleAudioCache = new Map();
 
+  function extractErrorDetail(rawError, status) {
+    const text = String(rawError || '').trim();
+    if (!text) return status ? `HTTP ${status}` : 'erreur réseau';
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.error?.message) return String(parsed.error.message);
+      if (typeof parsed?.error === 'string') return extractErrorDetail(parsed.error, status);
+      if (parsed?.message) return String(parsed.message);
+    } catch {}
+    return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+  }
+
   async function callCoachEndpoint(payload) {
     let status = 0;
     let detail = '';
+    let errorCode = '';
 
     try {
       const res = await fetch('./api/coach', {
@@ -27,16 +40,20 @@ window.CadenceAI = (() => {
         const cleanReply = raw.replace(/^\[DIFFICILE\]\s*/i, '').trim() || raw;
         return { ok: true, reply: cleanReply, struggling, model: data.model || null };
       }
-      detail = data?.error ? String(data.error) : `HTTP ${status}`;
+      errorCode = data?.code ? String(data.code) : '';
+      detail = extractErrorDetail(data?.error, status);
     } catch (err) {
       detail = err?.message || 'Serveur injoignable';
     }
 
+    const isMissingKey =
+      errorCode === 'MISSING_API_KEY' ||
+      (status === 503 && /non configur|absente|manquante/i.test(detail));
+
     if (payload.imageBase64) {
-      const msg =
-        status === 503
-          ? 'Analyse IA caméra inactive : clé NVIDIA_API_KEY manquante sur le serveur.'
-          : `Analyse IA caméra indisponible (${detail || 'erreur réseau'}).`;
+      const msg = isMissingKey
+        ? 'Analyse IA caméra inactive : clé API manquante sur le serveur.'
+        : `Analyse IA caméra indisponible (${detail || 'erreur réseau'}).`;
       return { ok: false, error: detail, reply: msg };
     }
 
