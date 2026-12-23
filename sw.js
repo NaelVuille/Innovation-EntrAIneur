@@ -1,9 +1,9 @@
-const CACHE_NAME = 'cadence-ia-v59';
+const CACHE_NAME = 'cadence-ia-v60';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './estimation.html',
-  './styles/main.css?v=59',
+  './styles/main.css?v=60',
   './js/i18n.js',
   './js/profile-core.js',
   './js/exercises-data.js',

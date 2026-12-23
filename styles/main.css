@@ -1666,7 +1666,8 @@ html[data-theme="dark"] .toggle-switch:checked::before {
 
   .dashboard-layout {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
-    gap: 1.6rem 2.75rem;
+    grid-template-rows: auto 1fr;
+    gap: 1.15rem 2.75rem;
   }
 
   .dashboard-intro {
