@@ -1,9 +1,9 @@
-const CACHE_NAME = 'cadence-ia-v58';
+const CACHE_NAME = 'cadence-ia-v59';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './estimation.html',
-  './styles/main.css',
+  './styles/main.css?v=59',
   './js/i18n.js',
   './js/profile-core.js',
   './js/exercises-data.js',
@@ -20,7 +20,15 @@ const ASSETS_TO_CACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        ASSETS_TO_CACHE.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((res) => (res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
